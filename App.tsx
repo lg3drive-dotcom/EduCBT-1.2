@@ -37,11 +37,25 @@ import { GEMINI_QUESTION_PROMPT_TEMPLATE } from './constants/aiPrompt.ts';
 type ViewMode = 'login' | 'confirm-data' | 'quiz' | 'result' | 'admin-auth' | 'admin-panel' | 'analysis-panel';
 type AdminSubView = 'bank-soal' | 'admin-pusat';
 
+const LEGACY_AI_ANALYSIS_ID = '1afFf_jTM-k2WAA_dnF9ZYxR_LJ_0lQLr';
+const NEW_AI_ANALYSIS_URL = 'https://ai.studio/apps/d668a4c3-fda1-4324-9ce9-5aed6b776e4e?fullscreenApplet=true';
+
 const DEFAULT_LINKS: ExternalLinks = {
   passwordHelp: 'https://lynk.id/edupreneur25/n3yqk5e4er64',
   aiGenerator: 'https://ai.studio/apps/drive/13CnHs1wO_wbrWZYjpbUDvJ0ZKsTA1z0E?fullscreenApplet=true',
-  aiAnalysis: 'https://ai.studio/apps/drive/1afFf_jTM-k2WAA_dnF9ZYxR_LJ_0lQLr?fullscreenApplet=true',
+  aiAnalysis: NEW_AI_ANALYSIS_URL,
   adminEmailDisplay: 'asepsukanta25@guru.sd.belajar.id'
+};
+
+const normalizeExternalLinks = (links?: Partial<ExternalLinks>): ExternalLinks => {
+  const merged: ExternalLinks = {
+    ...DEFAULT_LINKS,
+    ...(links || {})
+  };
+  if (!merged.aiAnalysis || merged.aiAnalysis.includes(LEGACY_AI_ANALYSIS_ID)) {
+    merged.aiAnalysis = NEW_AI_ANALYSIS_URL;
+  }
+  return merged;
 };
 
 const PUSAT_SECRET_CODE = 'Indme&781l';
@@ -101,7 +115,7 @@ const App: React.FC = () => {
     const base = saved ? JSON.parse(saved) : { timerMinutes: 60 };
     return {
       ...base,
-      externalLinks: base.externalLinks || DEFAULT_LINKS
+      externalLinks: normalizeExternalLinks(base.externalLinks)
     };
   });
 
@@ -205,10 +219,7 @@ const App: React.FC = () => {
         setSettings(prev => ({
           ...prev,
           timerMinutes: cloudSettings.timerMinutes || prev.timerMinutes,
-          externalLinks: {
-            ...DEFAULT_LINKS,
-            ...(cloudSettings.externalLinks || {})
-          }
+          externalLinks: normalizeExternalLinks(cloudSettings.externalLinks)
         }));
       }
 
@@ -523,7 +534,7 @@ const App: React.FC = () => {
     }, 250);
   };
 
-  const currentLinks = settings.externalLinks || DEFAULT_LINKS;
+  const currentLinks = normalizeExternalLinks(settings.externalLinks);
 
   return (
     <div className="min-h-screen bg-slate-50 font-inter text-slate-800">
