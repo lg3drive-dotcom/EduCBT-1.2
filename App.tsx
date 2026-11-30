@@ -352,9 +352,14 @@ const App: React.FC = () => {
     if (!quickDownloadToken.trim()) return alert("Silakan masukkan token.");
     setIsQuickDownloading(true);
     try {
-      const data = await fetchSubmissionsByToken(quickDownloadToken.toUpperCase());
+      const cleanToken = quickDownloadToken.trim().toUpperCase();
+      const data = await fetchSubmissionsByToken(cleanToken);
       if (data && data.length > 0) {
-        exportSubmissionsToExcel(data, `Rekap_Ringkas_${quickDownloadToken.toUpperCase()}`, questions);
+        let refQuestions = questions.filter(q => q.quizToken?.trim().toUpperCase() === cleanToken);
+        if (refQuestions.length === 0) {
+          refQuestions = await fetchQuestionsByToken(cleanToken).catch(() => []);
+        }
+        exportSubmissionsToExcel(data, `Rekap_Ringkas_${cleanToken}`, refQuestions.length > 0 ? refQuestions : questions);
       } else alert("Data tidak ditemukan.");
     } catch (err: any) { alert(`Error: ${err.message}`); }
     finally { setIsQuickDownloading(false); }

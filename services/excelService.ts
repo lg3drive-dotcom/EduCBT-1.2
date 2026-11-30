@@ -57,6 +57,19 @@ export const exportMultiSheetAnalysis = (submissions: any[], questions: Question
     return;
   }
 
+  const defaultSubject =
+    questions.find(q => q.subject && q.subject.trim())?.subject?.trim() || 'Ujian Digital';
+
+  const resolveSubjectName = (s: any): string => {
+    const token = (s.subject_token || s.subject || '').toString().trim().toUpperCase();
+    const matchedQ = token
+      ? questions.find(q => (q.quizToken || '').trim().toUpperCase() === token && q.subject?.trim())
+      : undefined;
+    if (matchedQ?.subject) return matchedQ.subject.trim();
+    if (s.subject_name && s.subject_name !== 'Ujian Digital') return s.subject_name;
+    return defaultSubject;
+  };
+
   // --- SHEET 1: DATA SISWA & JAWABAN ---
   const studentRows = submissions.map((s, idx) => {
     const row: any = {
@@ -64,6 +77,7 @@ export const exportMultiSheetAnalysis = (submissions: any[], questions: Question
       'Nama Siswa': s.student_name,
       'Kelas': s.class_name,
       'NPSN': s.school_origin || '-',
+      'Mata Pelajaran': resolveSubjectName(s),
       'Skor Akhir': s.score.toFixed(1),
       'Waktu Selesai': new Date(s.timestamp).toLocaleString('id-ID'),
     };
@@ -95,6 +109,7 @@ export const exportMultiSheetAnalysis = (submissions: any[], questions: Question
       'ID Soal': q.id,
       'Tipe': q.type,
       'Level': q.level || '-',
+      'Mata Pelajaran': q.subject || defaultSubject,
       'Butir Pertanyaan': cleanTextRaw(q.text),
       'Gambar Soal (URL)': q.questionImage || '',
       'Opsi A': cleanTextRaw(options[0] || ''),
@@ -268,20 +283,30 @@ export const exportSubmissionsToExcel = (submissions: any[], fileName: string, q
     'Kelas',
     'NPSN',
     'ID Token',
-    'Mapel',
+    'Mata Pelajaran',
     'Nilai',
     'Tanggal',
     'Waktu Selesai'
   ];
 
   const rows = submissions.map((s, idx) => {
+    const token = (s.subject_token || s.subject || '').toString().trim().toUpperCase();
+    const matchedQ = token
+      ? questionBank.find(q => (q.quizToken || '').trim().toUpperCase() === token && q.subject?.trim())
+      : undefined;
+    const resolvedMapel =
+      matchedQ?.subject?.trim() ||
+      (s.subject_name && s.subject_name !== 'Ujian Digital' ? s.subject_name : '') ||
+      questionBank.find(q => q.subject?.trim())?.subject?.trim() ||
+      'Ujian Digital';
+
     return [
       idx + 1,
       `"${s.student_name}"`,
       `"${s.class_name}"`,
       `"${s.school_origin || '-'}"`,
       `"${s.subject_token || s.subject || '-'}"`,
-      `"${s.subject_name || 'Ujian Digital'}"`,
+      `"${resolvedMapel}"`,
       s.score.toFixed(1),
       new Date(s.timestamp).toLocaleDateString('id-ID'),
       new Date(s.timestamp).toLocaleTimeString('id-ID')
