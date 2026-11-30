@@ -59,6 +59,8 @@ export const exportMultiSheetAnalysis = (submissions: any[], questions: Question
 
   const defaultSubject =
     questions.find(q => q.subject && q.subject.trim())?.subject?.trim() || 'Ujian Digital';
+  const defaultToken =
+    questions.find(q => q.quizToken && q.quizToken.trim())?.quizToken?.trim().toUpperCase() || '-';
 
   const resolveSubjectName = (s: any): string => {
     const token = (s.subject_token || s.subject || '').toString().trim().toUpperCase();
@@ -70,6 +72,11 @@ export const exportMultiSheetAnalysis = (submissions: any[], questions: Question
     return defaultSubject;
   };
 
+  const resolveToken = (s: any): string => {
+    const token = (s.subject_token || s.subject || '').toString().trim().toUpperCase();
+    return token || defaultToken;
+  };
+
   // --- SHEET 1: DATA SISWA & JAWABAN ---
   const studentRows = submissions.map((s, idx) => {
     const row: any = {
@@ -78,6 +85,7 @@ export const exportMultiSheetAnalysis = (submissions: any[], questions: Question
       'Kelas': s.class_name,
       'NPSN': s.school_origin || '-',
       'Mata Pelajaran': resolveSubjectName(s),
+      'ID Token Soal': resolveToken(s),
       'Skor Akhir': s.score.toFixed(1),
       'Waktu Selesai': new Date(s.timestamp).toLocaleString('id-ID'),
     };
@@ -110,6 +118,7 @@ export const exportMultiSheetAnalysis = (submissions: any[], questions: Question
       'Tipe': q.type,
       'Level': q.level || '-',
       'Mata Pelajaran': q.subject || defaultSubject,
+      'ID Token Soal': (q.quizToken || defaultToken).toString().trim().toUpperCase(),
       'Butir Pertanyaan': cleanTextRaw(q.text),
       'Gambar Soal (URL)': q.questionImage || '',
       'Opsi A': cleanTextRaw(options[0] || ''),
