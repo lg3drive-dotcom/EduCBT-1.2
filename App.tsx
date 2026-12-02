@@ -115,6 +115,8 @@ const App: React.FC = () => {
     const base = saved ? JSON.parse(saved) : { timerMinutes: 60 };
     return {
       ...base,
+      showScoreOnResult: base.showScoreOnResult !== undefined ? Boolean(base.showScoreOnResult) : true,
+      showPdfOnResult: Boolean(base.showPdfOnResult ?? false),
       externalLinks: normalizeExternalLinks(base.externalLinks)
     };
   });
@@ -171,7 +173,9 @@ const App: React.FC = () => {
     setSyncStatus('loading');
     try {
       await pushQuestionsToCloud(questions);
-      await updateLiveSettings({ ...settings, adminPassword });
+      if (isPusatUnlocked) {
+        await updateLiveSettings({ ...settings, adminPassword });
+      }
       setSyncStatus('success');
       setLastSyncedAt(new Date().toLocaleTimeString());
     } catch (err: any) {
@@ -185,6 +189,12 @@ const App: React.FC = () => {
     if (newSettings.adminPassword) {
       setAdminPassword(newSettings.adminPassword);
     }
+  };
+
+  const handleSyncSettingsToCloud = async (newSettings: AppSettings) => {
+    const effectivePass = newSettings.adminPassword || adminPassword;
+    await updateLiveSettings({ ...newSettings, adminPassword: effectivePass });
+    setLastSyncedAt(new Date().toLocaleTimeString());
   };
 
   const handleDeleteQuestionsByTokens = (tokens: string[]) => {
@@ -219,6 +229,8 @@ const App: React.FC = () => {
         setSettings(prev => ({
           ...prev,
           timerMinutes: cloudSettings.timerMinutes || prev.timerMinutes,
+          showScoreOnResult: cloudSettings.showScoreOnResult !== undefined ? Boolean(cloudSettings.showScoreOnResult) : true,
+          showPdfOnResult: Boolean(cloudSettings.showPdfOnResult ?? false),
           externalLinks: normalizeExternalLinks(cloudSettings.externalLinks)
         }));
       }
@@ -251,6 +263,19 @@ const App: React.FC = () => {
       setShowPusatLock(false);
       setPusatInputCode('');
       setIsMobileMenuOpen(false);
+      getGlobalSettings()
+        .then(cloudSettings => {
+          if (!cloudSettings) return;
+          if (cloudSettings.adminPassword) setAdminPassword(cloudSettings.adminPassword);
+          setSettings(prev => ({
+            ...prev,
+            timerMinutes: cloudSettings.timerMinutes || prev.timerMinutes,
+            showScoreOnResult: cloudSettings.showScoreOnResult !== undefined ? Boolean(cloudSettings.showScoreOnResult) : true,
+            showPdfOnResult: Boolean(cloudSettings.showPdfOnResult ?? false),
+            externalLinks: normalizeExternalLinks(cloudSettings.externalLinks)
+          }));
+        })
+        .catch(() => {});
     } else {
       alert("KODE AKSES SALAH!");
       setPusatInputCode('');
@@ -342,7 +367,17 @@ const App: React.FC = () => {
 
   const handleFinishQuiz = async (result: QuizResult) => {
     setIsSyncing(true);
-    const response = await submitResultToCloud(result, settings.activeSubject);
+    const [response, latestCloudSettings] = await Promise.all([
+      submitResultToCloud(result, settings.activeSubject),
+      getGlobalSettings().catch(() => null)
+    ]);
+    if (latestCloudSettings) {
+      setSettings(prev => ({
+        ...prev,
+        showScoreOnResult: latestCloudSettings.showScoreOnResult !== undefined ? Boolean(latestCloudSettings.showScoreOnResult) : true,
+        showPdfOnResult: Boolean(latestCloudSettings.showPdfOnResult ?? false)
+      }));
+    }
     if (response.success) { setLastResult(result); setView('result'); }
     else alert(`GAGAL MENGIRIM KE SERVER!\n\n` + `Pesan Error: ${response.error}`);
     setIsSyncing(false);
@@ -704,6 +739,7 @@ const App: React.FC = () => {
                 settings={settings}
                 questions={questions}
                 onUpdateSettings={handleUpdateSettings}
+                onSyncSettingsToCloud={handleSyncSettingsToCloud}
                 onImportQuestions={handleImportQuestions}
                 onReset={() => setQuestions([])}
                 onDeleteQuestionsByTokens={handleDeleteQuestionsByTokens}
@@ -937,13 +973,26 @@ const App: React.FC = () => {
         <div className="min-h-screen flex flex-col items-center justify-center p-4">
           <div className="bg-white p-12 rounded-[3.5rem] shadow-2xl max-w-md w-full border border-slate-200 text-center">
              <div className="w-20 h-20 bg-green-500 rounded-full flex items-center justify-center mx-auto mb-6 text-white text-3xl font-black">✓</div>
-             <h2 className="text-3xl font-black mb-8 text-slate-800">Berhasil Dikirim</h2>
-             <div className="bg-blue-600 p-8 rounded-[2.5rem] mb-10 shadow-xl">
-                <p className="text-[10px] font-black text-blue-200 uppercase tracking-widest mb-2">Skor Anda</p>
-                <p className="text-7xl font-black text-white">{lastResult.score.toFixed(1)}</p>
-             </div>
+             <h2 className="text-3xl font-black mb-4 text-slate-800">Berhasil Dikirim</h2>
+             {settings.showScoreOnResult !== false ? (
+               <div className="bg-blue-600 p-8 rounded-[2.5rem] mt-4 mb-10 shadow-xl">
+                  <p className="text-[10px] font-black text-blue-200 uppercase tracking-widest mb-2">Skor Anda</p>
+                  <p className="text-7xl font-black text-white">{lastResult.score.toFixed(1)}</p>
+               </div>
+             ) : (
+               <div className="bg-slate-50 border border-slate-200 p-6 rounded-[2rem] mt-4 mb-10">
+                  <p className="text-sm font-bold text-slate-700 leading-relaxed">
+                    Terima kasih, <span className="text-blue-700 font-black">{lastResult.identity.name}</span>. Jawaban ujian Anda telah tercatat dan tersimpan di server.
+                  </p>
+                  <p className="text-[11px] text-slate-400 font-semibold mt-2">
+                    Hasil nilai dan pembahasan dikelola oleh Admin/Guru.
+                  </p>
+               </div>
+             )}
              <div className="space-y-4">
-                <button onClick={() => generateResultPDF(lastResult, (examQuestions.length > 0 ? examQuestions : questions).filter(q => !q.isDeleted))} className="w-full bg-blue-50 text-blue-600 font-black py-4 rounded-2xl border-2 border-blue-200 uppercase text-[10px] tracking-widest">DOWNLOAD HASIL PDF</button>
+                {Boolean(settings.showPdfOnResult) && (
+                  <button onClick={() => generateResultPDF(lastResult, (examQuestions.length > 0 ? examQuestions : questions).filter(q => !q.isDeleted))} className="w-full bg-blue-50 text-blue-600 font-black py-4 rounded-2xl border-2 border-blue-200 uppercase text-[10px] tracking-widest">DOWNLOAD HASIL PDF</button>
+                )}
                 <button onClick={() => window.location.reload()} className="w-full bg-slate-900 text-white font-black py-4 rounded-2xl transition-all uppercase tracking-widest text-[10px]">KEMBALI KE LOGIN</button>
              </div>
           </div>

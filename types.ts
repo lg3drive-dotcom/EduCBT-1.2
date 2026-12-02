@@ -86,4 +86,6 @@ export interface AppSettings {
   activeSubject?: string;
   adminPassword?: string;
   externalLinks?: ExternalLinks;
+  showScoreOnResult?: boolean;
+  showPdfOnResult?: boolean;
 }

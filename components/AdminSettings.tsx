@@ -17,6 +17,7 @@ interface AdminSettingsProps {
   settings: AppSettings;
   questions: Question[];
   onUpdateSettings: (newSettings: AppSettings) => void;
+  onSyncSettingsToCloud?: (newSettings: AppSettings) => Promise<void>;
   onImportQuestions: (newQuestions: Question[], mode: 'replace' | 'append') => void;
   onReset: () => void;
   onDeleteQuestionsByTokens?: (tokens: string[]) => void;
@@ -33,6 +34,7 @@ const AdminSettings: React.FC<AdminSettingsProps> = ({
   settings, 
   questions, 
   onUpdateSettings, 
+  onSyncSettingsToCloud,
   onImportQuestions, 
   onReset,
   onDeleteQuestionsByTokens,
@@ -40,14 +42,36 @@ const AdminSettings: React.FC<AdminSettingsProps> = ({
 }) => {
   const [timer, setTimer] = useState(settings.timerMinutes.toString());
   const [newAdminPass, setNewAdminPass] = useState(settings.adminPassword || '');
+  const [showScoreOnResult, setShowScoreOnResult] = useState<boolean>(
+    settings.showScoreOnResult !== undefined ? Boolean(settings.showScoreOnResult) : true
+  );
+  const [showPdfOnResult, setShowPdfOnResult] = useState<boolean>(Boolean(settings.showPdfOnResult ?? false));
+  const [isSavingCloudSettings, setIsSavingCloudSettings] = useState(false);
   
   // External Links States
-  const [links, setLinks] = useState<ExternalLinks>(settings.externalLinks || {
-    passwordHelp: '',
-    aiGenerator: '',
-    aiAnalysis: '',
-    adminEmailDisplay: ''
+  const [links, setLinks] = useState<ExternalLinks>({
+    passwordHelp: settings.externalLinks?.passwordHelp || '',
+    aiGenerator: settings.externalLinks?.aiGenerator || '',
+    aiAnalysis: settings.externalLinks?.aiAnalysis || '',
+    adminEmailDisplay: settings.externalLinks?.adminEmailDisplay || ''
   });
+
+  useEffect(() => {
+    setTimer(settings.timerMinutes.toString());
+    if (settings.adminPassword !== undefined) {
+      setNewAdminPass(settings.adminPassword);
+    }
+    setShowScoreOnResult(settings.showScoreOnResult !== undefined ? Boolean(settings.showScoreOnResult) : true);
+    setShowPdfOnResult(Boolean(settings.showPdfOnResult ?? false));
+    if (settings.externalLinks) {
+      setLinks({
+        passwordHelp: settings.externalLinks.passwordHelp || '',
+        aiGenerator: settings.externalLinks.aiGenerator || '',
+        aiAnalysis: settings.externalLinks.aiAnalysis || '',
+        adminEmailDisplay: settings.externalLinks.adminEmailDisplay || ''
+      });
+    }
+  }, [settings]);
 
   const [selectedTokens, setSelectedTokens] = useState<string[]>([]);
   const [isDownloading, setIsDownloading] = useState(false);
@@ -166,14 +190,53 @@ const AdminSettings: React.FC<AdminSettingsProps> = ({
     return Array.from(new Set(tokens)).sort();
   }, [questions]);
 
-  const handleSaveAllSettings = () => {
-    onUpdateSettings({
-      ...settings,
-      timerMinutes: parseInt(timer) || 60,
-      adminPassword: newAdminPass,
-      externalLinks: links
-    });
-    showToast('success', 'Konfigurasi disimpan di perangkat. Klik tombol "KIRIM KE CLOUD" di panel navigasi jika ingin menyinkronkan ke server.', 'Pengaturan Berhasil Disimpan');
+  const buildUpdatedSettings = (overrides?: Partial<AppSettings>): AppSettings => ({
+    ...settings,
+    timerMinutes: parseInt(timer) || 60,
+    adminPassword: newAdminPass,
+    externalLinks: links,
+    showScoreOnResult,
+    showPdfOnResult,
+    ...overrides
+  });
+
+  const handleSaveAllSettings = async () => {
+    const updated = buildUpdatedSettings();
+    onUpdateSettings(updated);
+    if (onSyncSettingsToCloud) {
+      setIsSavingCloudSettings(true);
+      try {
+        await onSyncSettingsToCloud(updated);
+        showToast('success', 'Konfigurasi berhasil disimpan di perangkat dan langsung diterapkan ke Server Cloud Supabase.', 'Pengaturan Disimpan & Tersinkron');
+      } catch (err: any) {
+        showToast('info', `Konfigurasi disimpan di perangkat, namun gagal sinkron otomatis ke server (${err?.message || 'Cek koneksi'}). Klik "KIRIM KE CLOUD" untuk mencoba lagi.`, 'Disimpan di Perangkat');
+      } finally {
+        setIsSavingCloudSettings(false);
+      }
+    } else {
+      showToast('success', 'Konfigurasi disimpan di perangkat. Klik tombol "KIRIM KE CLOUD" di panel navigasi jika ingin menyinkronkan ke server.', 'Pengaturan Berhasil Disimpan');
+    }
+  };
+
+  const handleToggleResultDisplay = async (field: 'showScoreOnResult' | 'showPdfOnResult', checked: boolean) => {
+    if (field === 'showScoreOnResult') setShowScoreOnResult(checked);
+    else setShowPdfOnResult(checked);
+
+    const updated = buildUpdatedSettings({ [field]: checked });
+    onUpdateSettings(updated);
+
+    if (onSyncSettingsToCloud) {
+      setIsSavingCloudSettings(true);
+      try {
+        await onSyncSettingsToCloud(updated);
+        const label = field === 'showScoreOnResult' ? 'Nilai Akhir Siswa' : 'Download PDF Pembahasan';
+        showToast('success', `${label} ${checked ? 'DIAKTIFKAN' : 'DISEMBUNYIKAN'} dan langsung diterapkan ke Server Cloud.`, 'Pengaturan Hasil Ujian Diperbarui');
+      } catch {
+        showToast('info', 'Perubahan disimpan di perangkat. Klik "KIRIM KE CLOUD" agar berlaku di semua perangkat siswa.', 'Disimpan Lokal');
+      } finally {
+        setIsSavingCloudSettings(false);
+      }
+    }
   };
 
   const toggleToken = (token: string) => {
@@ -545,6 +608,81 @@ const AdminSettings: React.FC<AdminSettingsProps> = ({
                   className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl font-black outline-none focus:border-blue-600 transition-all text-xs" 
                 />
               </div>
+            </div>
+          </div>
+
+          {/* KONTROL TAMPILAN HASIL AKHIR SISWA (ANTI-KECURANGAN) */}
+          <div className="bg-white p-6 rounded-3xl shadow-sm border-2 border-blue-200/80 space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-black text-blue-700 flex items-center gap-2 uppercase tracking-widest">
+                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-blue-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+                </svg>
+                Tampilan Hasil Akhir Siswa
+              </h2>
+              <span className="text-[9px] bg-blue-100 text-blue-700 font-black px-2.5 py-1 rounded-full uppercase tracking-wider">
+                {isSavingCloudSettings ? 'Menyimpan...' : 'Anti-Kecurangan'}
+              </span>
+            </div>
+
+            <div className="p-3.5 bg-blue-50/80 rounded-2xl border border-blue-100">
+              <p className="text-[10px] text-blue-800 font-medium leading-relaxed">
+                Secara default <strong>Nilai Akhir ditampilkan</strong> (dicentang), sedangkan <strong>Download PDF Pembahasan tidak dicentang</strong> agar kunci &amp; pembahasan tetap terjaga dari kecurangan.
+              </p>
+            </div>
+
+            <div className="space-y-3">
+              <label className={`flex items-start gap-3 p-4 rounded-2xl border-2 transition-all cursor-pointer select-none ${
+                showScoreOnResult
+                  ? 'bg-emerald-50/70 border-emerald-400'
+                  : 'bg-slate-50 border-slate-200 hover:border-slate-300'
+              }`}>
+                <input
+                  type="checkbox"
+                  checked={showScoreOnResult}
+                  onChange={(e) => handleToggleResultDisplay('showScoreOnResult', e.target.checked)}
+                  className="w-5 h-5 accent-blue-600 mt-0.5 rounded cursor-pointer shrink-0"
+                />
+                <div className="flex-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-black text-slate-800">Tampilkan Nilai di Akhir Ujian</span>
+                    <span className={`text-[9px] font-black px-2 py-0.5 rounded uppercase ${
+                      showScoreOnResult ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-500'
+                    }`}>
+                      {showScoreOnResult ? 'Tampil' : 'Tersembunyi'}
+                    </span>
+                  </div>
+                  <span className="text-[10px] text-slate-500 font-medium leading-relaxed block mt-1">
+                    Jika dicentang, siswa dapat langsung melihat skor akhir setelah mengirim jawaban.
+                  </span>
+                </div>
+              </label>
+
+              <label className={`flex items-start gap-3 p-4 rounded-2xl border-2 transition-all cursor-pointer select-none ${
+                showPdfOnResult
+                  ? 'bg-emerald-50/70 border-emerald-400'
+                  : 'bg-slate-50 border-slate-200 hover:border-slate-300'
+              }`}>
+                <input
+                  type="checkbox"
+                  checked={showPdfOnResult}
+                  onChange={(e) => handleToggleResultDisplay('showPdfOnResult', e.target.checked)}
+                  className="w-5 h-5 accent-blue-600 mt-0.5 rounded cursor-pointer shrink-0"
+                />
+                <div className="flex-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-black text-slate-800">Tampilkan Download PDF Pembahasan</span>
+                    <span className={`text-[9px] font-black px-2 py-0.5 rounded uppercase ${
+                      showPdfOnResult ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-500'
+                    }`}>
+                      {showPdfOnResult ? 'Tampil' : 'Tersembunyi'}
+                    </span>
+                  </div>
+                  <span className="text-[10px] text-slate-500 font-medium leading-relaxed block mt-1">
+                    Jika dicentang, tombol <strong>Download Hasil PDF</strong> (berisi kunci &amp; pembahasan) muncul di layar akhir siswa.
+                  </span>
+                </div>
+              </label>
             </div>
           </div>
 

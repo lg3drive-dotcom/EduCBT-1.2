@@ -145,10 +145,16 @@ export const pushQuestionsToCloud = async (questions: Question[]) => {
 };
 
 export const updateLiveSettings = async (settings: AppSettings) => {
+  const mergedExternalLinks: any = {
+    ...(settings.externalLinks || {}),
+    showScoreOnResult: settings.showScoreOnResult !== undefined ? Boolean(settings.showScoreOnResult) : true,
+    showPdfOnResult: Boolean(settings.showPdfOnResult ?? false)
+  };
+
   const fullPayload: any = { 
     id: 1, 
     timer_minutes: Number(settings.timerMinutes) || 60,
-    external_links: settings.externalLinks || {}
+    external_links: mergedExternalLinks
   };
   if (settings.adminPassword) fullPayload.admin_password = settings.adminPassword;
 
@@ -172,10 +178,13 @@ export const updateLiveSettings = async (settings: AppSettings) => {
 export const getGlobalSettings = async () => {
   const { data, error } = await supabase.from('active_settings').select('*').eq('id', 1).maybeSingle();
   if (error) return null;
+  const rawLinks = data?.external_links || {};
   return data ? { 
     timerMinutes: data.timer_minutes, 
     adminPassword: data.admin_password,
-    externalLinks: data.external_links
+    externalLinks: rawLinks,
+    showScoreOnResult: Boolean(data.show_score_on_result ?? rawLinks.showScoreOnResult ?? true),
+    showPdfOnResult: Boolean(data.show_pdf_on_result ?? rawLinks.showPdfOnResult ?? false)
   } : null;
 };
 
@@ -193,12 +202,15 @@ export const getLiveExamData = async (studentToken: string) => {
     if (!questions || questions.length === 0) return null;
 
     const { data: set } = await supabase.from('active_settings').select('*').eq('id', 1).maybeSingle();
+    const rawLinks = set?.external_links || {};
 
     return {
       settings: { 
         timerMinutes: set?.timer_minutes || 60, 
         activeSubject: questions[0].subject || 'Ujian Digital',
-        externalLinks: set?.external_links
+        externalLinks: rawLinks,
+        showScoreOnResult: Boolean(set?.show_score_on_result ?? rawLinks.showScoreOnResult ?? true),
+        showPdfOnResult: Boolean(set?.show_pdf_on_result ?? rawLinks.showPdfOnResult ?? false)
       },
       questions: questions.map(q => ({
         id: q.id, 
