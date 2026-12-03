@@ -12,7 +12,7 @@ import AdminGuide from './components/AdminGuide.tsx';
 import ExamPrintModal from './components/ExamPrintModal.tsx';
 import AllScoresPanel from './components/AllScoresPanel.tsx';
 import { generateResultPDF } from './services/pdfService.ts';
-import { exportSubmissionsToExcel, exportMultiSheetAnalysis } from './services/excelService.ts';
+import { exportMultiSheetAnalysis } from './services/excelService.ts';
 import { 
   pushQuestionsToCloud, 
   updateLiveSettings, 
@@ -93,10 +93,6 @@ const App: React.FC = () => {
   // Global Exam Print Modal State
   const [isGlobalPrintOpen, setIsGlobalPrintOpen] = useState(false);
 
-  // Quick Recap States
-  const [quickDownloadToken, setQuickDownloadToken] = useState('');
-  const [isQuickDownloading, setIsQuickDownloading] = useState(false);
-  
   // Full Data States
   const [fullDownloadToken, setFullDownloadToken] = useState('');
   const [fullDownloadSchool, setFullDownloadSchool] = useState('');
@@ -382,23 +378,6 @@ const App: React.FC = () => {
     if (response.success) { setLastResult(result); setView('result'); }
     else alert(`GAGAL MENGIRIM KE SERVER!\n\n` + `Pesan Error: ${response.error}`);
     setIsSyncing(false);
-  };
-
-  const handleQuickDownloadRecap = async () => {
-    if (!quickDownloadToken.trim()) return alert("Silakan masukkan token.");
-    setIsQuickDownloading(true);
-    try {
-      const cleanToken = quickDownloadToken.trim().toUpperCase();
-      const data = await fetchSubmissionsByToken(cleanToken);
-      if (data && data.length > 0) {
-        let refQuestions = questions.filter(q => q.quizToken?.trim().toUpperCase() === cleanToken);
-        if (refQuestions.length === 0) {
-          refQuestions = await fetchQuestionsByToken(cleanToken).catch(() => []);
-        }
-        exportSubmissionsToExcel(data, `Rekap_Ringkas_${cleanToken}`, refQuestions.length > 0 ? refQuestions : questions);
-      } else alert("Data tidak ditemukan.");
-    } catch (err: any) { alert(`Error: ${err.message}`); }
-    finally { setIsQuickDownloading(false); }
   };
 
   const handleFullDataDownload = async () => {
@@ -902,20 +881,8 @@ const App: React.FC = () => {
         <div className="min-h-screen bg-slate-900 flex items-center justify-center p-6 text-center">
           <div className="bg-white rounded-[4rem] p-12 max-w-5xl w-full shadow-2xl overflow-hidden relative">
              <div className="relative">
-                <h2 className="text-3xl font-black text-slate-800 mb-2 uppercase tracking-tight">Panel Evaluasi & Analisis</h2>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mb-8">
-                   <div className="bg-slate-50 p-8 rounded-[2.5rem] border-2 border-slate-100 text-left space-y-6">
-                      <h3 className="font-black text-slate-800 uppercase text-xs tracking-widest flex items-center gap-2">
-                        <div className="w-2 h-2 bg-emerald-500 rounded-full"></div>
-                        Rekap Nilai Cepat (.CSV)
-                      </h3>
-                      <div className="space-y-3">
-                         <input type="text" placeholder="Input Token..." className="w-full p-3 bg-white border border-slate-200 rounded-xl text-xs font-black uppercase tracking-widest outline-none focus:border-emerald-500" value={quickDownloadToken} onChange={e => setQuickDownloadToken(e.target.value)} />
-                         <button onClick={handleQuickDownloadRecap} disabled={isQuickDownloading} className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-black py-4 rounded-xl text-[10px] uppercase tracking-widest transition-all">
-                            {isQuickDownloading ? 'MEMPROSES...' : 'DOWNLOAD REKAP RINGKAS'}
-                         </button>
-                      </div>
-                   </div>
+                <h2 className="text-3xl font-black text-slate-800 mb-6 uppercase tracking-tight">Panel Evaluasi & Analisis</h2>
+                <div className="max-w-xl mx-auto mb-8">
                    <div className="bg-slate-50 p-8 rounded-[2.5rem] border-2 border-slate-100 text-left space-y-6">
                       <h3 className="font-black text-slate-800 uppercase text-xs tracking-widest flex items-center gap-2">
                          <div className="w-2 h-2 bg-blue-500 rounded-full"></div>
