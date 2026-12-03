@@ -306,6 +306,7 @@ const App: React.FC = () => {
             });
             setDeviceStudents(getDeviceStudents());
           }
+          setIdentity(prev => ({ ...prev, token, schoolOrigin: npsn }));
           setSettings(prev => ({ ...prev, activeSubject: localMatch[0].subject || 'Ujian Digital' }));
           setExamQuestions(localMatch);
           setView('confirm-data');
@@ -321,11 +322,12 @@ const App: React.FC = () => {
         saveDeviceStudent({
           name: identity.name,
           className: identity.className,
-          schoolOrigin: identity.schoolOrigin,
+          schoolOrigin: npsn,
           birthDate: identity.birthDate
         });
         setDeviceStudents(getDeviceStudents());
       }
+      setIdentity(prev => ({ ...prev, token, schoolOrigin: npsn }));
       setSettings(prev => ({ ...prev, ...cloudData.settings }));
       setExamQuestions(cloudData.questions);
       setView('confirm-data');
@@ -337,11 +339,12 @@ const App: React.FC = () => {
           saveDeviceStudent({
             name: identity.name,
             className: identity.className,
-            schoolOrigin: identity.schoolOrigin,
+            schoolOrigin: npsn,
             birthDate: identity.birthDate
           });
           setDeviceStudents(getDeviceStudents());
         }
+        setIdentity(prev => ({ ...prev, token, schoolOrigin: npsn }));
         setSettings(prev => ({ ...prev, activeSubject: localMatch[0].subject || 'Ujian Digital' }));
         setExamQuestions(localMatch);
         setView('confirm-data');
@@ -392,7 +395,7 @@ const App: React.FC = () => {
       // Filter sekolah jika diisi
       if (fullDownloadSchool.trim()) {
         const schoolFilter = fullDownloadSchool.trim().toLowerCase();
-        submissions = submissions.filter(s => (s.school_origin || '').toLowerCase().includes(schoolFilter));
+        submissions = submissions.filter(s => (s.school_origin || '').trim().toLowerCase().includes(schoolFilter));
       }
 
       if (!submissions || submissions.length === 0) {

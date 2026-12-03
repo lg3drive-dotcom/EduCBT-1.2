@@ -86,8 +86,8 @@ export const exportMultiSheetAnalysis = (submissions: any[], questions: Question
       'NPSN': s.school_origin || '-',
       'Mata Pelajaran': resolveSubjectName(s),
       'ID Token Soal': resolveToken(s),
-      'Skor Akhir': s.score.toFixed(1),
-      'Waktu Selesai': new Date(s.timestamp).toLocaleString('id-ID'),
+      'Skor Akhir': (Number(s.score) || 0).toFixed(1),
+      'Waktu Selesai': s.timestamp ? new Date(s.timestamp).toLocaleString('id-ID') : '-',
     };
 
     // Tambahkan kolom jawaban per nomor
@@ -316,9 +316,9 @@ export const exportSubmissionsToExcel = (submissions: any[], fileName: string, q
       `"${s.school_origin || '-'}"`,
       `"${s.subject_token || s.subject || '-'}"`,
       `"${resolvedMapel}"`,
-      s.score.toFixed(1),
-      new Date(s.timestamp).toLocaleDateString('id-ID'),
-      new Date(s.timestamp).toLocaleTimeString('id-ID')
+      (Number(s.score) || 0).toFixed(1),
+      s.timestamp ? new Date(s.timestamp).toLocaleDateString('id-ID') : '-',
+      s.timestamp ? new Date(s.timestamp).toLocaleTimeString('id-ID') : '-'
     ].join(';');
   });
 

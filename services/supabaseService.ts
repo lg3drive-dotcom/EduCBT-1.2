@@ -48,10 +48,11 @@ export const fetchAllQuestions = async (): Promise<Question[]> => {
 };
 
 export const fetchQuestionsByToken = async (token: string): Promise<Question[]> => {
+  const cleanToken = (token || '').trim().toUpperCase();
   const { data, error } = await supabase
     .from('questions')
     .select('*')
-    .eq('quiz_token', token.toUpperCase())
+    .eq('quiz_token', cleanToken)
     .eq('is_deleted', false)
     .order('order', { ascending: true });
 
@@ -289,14 +290,43 @@ export const submitResultToCloud = async (result: QuizResult, subjectName?: stri
 };
 
 export const fetchSubmissionsByToken = async (token: string): Promise<any[]> => {
-  const { data, error } = await supabase
-    .from('submissions')
-    .select('*')
-    .eq('subject', token.toUpperCase())
-    .order('student_name', { ascending: true }); // DIKEMBALIKAN: Urutan berdasarkan nama siswa (A-Z)
+  const cleanToken = (token || '').trim().toUpperCase();
+  if (!cleanToken) return [];
 
-  if (error) throw error;
-  return data || [];
+  const pageSize = 1000;
+  let from = 0;
+  const allRows: any[] = [];
+  const safeFilterToken = cleanToken.replace(/[,()*%\\]/g, '');
+
+  while (true) {
+    let query = supabase
+      .from('submissions')
+      .select('*')
+      .order('timestamp', { ascending: false })
+      .range(from, from + pageSize - 1);
+
+    if (safeFilterToken) {
+      query = query.or(`subject.ilike.%${safeFilterToken}%,subject_token.ilike.%${safeFilterToken}%`);
+    }
+
+    const { data, error } = await query;
+    if (error) throw error;
+    if (!data || data.length === 0) break;
+
+    allRows.push(...data);
+    if (data.length < pageSize) break;
+    from += pageSize;
+  }
+
+  return allRows
+    .filter(row => {
+      const sSubject = String(row.subject || '').trim().toUpperCase();
+      const sToken = String(row.subject_token || '').trim().toUpperCase();
+      return sSubject === cleanToken || sToken === cleanToken;
+    })
+    .sort((a, b) =>
+      String(a.student_name || '').localeCompare(String(b.student_name || ''), 'id', { sensitivity: 'base' })
+    );
 };
 
 export const fetchAllSubmissions = async (): Promise<SubmissionScoreRecord[]> => {
