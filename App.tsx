@@ -38,8 +38,11 @@ import { GEMINI_QUESTION_PROMPT_TEMPLATE } from './constants/aiPrompt.ts';
 type ViewMode = 'login' | 'confirm-data' | 'quiz' | 'result' | 'admin-auth' | 'admin-panel' | 'analysis-panel' | 'all-scores-panel';
 type AdminSubView = 'bank-soal' | 'admin-pusat';
 
-const LEGACY_AI_ANALYSIS_ID = '1afFf_jTM-k2WAA_dnF9ZYxR_LJ_0lQLr';
-const NEW_AI_ANALYSIS_URL = 'https://ai.studio/apps/d668a4c3-fda1-4324-9ce9-5aed6b776e4e?fullscreenApplet=true';
+const LEGACY_AI_ANALYSIS_IDS = [
+  '1afFf_jTM-k2WAA_dnF9ZYxR_LJ_0lQLr',
+  'd668a4c3-fda1-4324-9ce9-5aed6b776e4e'
+];
+const NEW_AI_ANALYSIS_URL = 'https://eproanalyzer.ai.studio';
 
 const DEFAULT_LINKS: ExternalLinks = {
   passwordHelp: 'https://lynk.id/edupreneur25/n3yqk5e4er64',
@@ -50,10 +53,12 @@ const DEFAULT_LINKS: ExternalLinks = {
 
 const normalizeExternalLinks = (links?: Partial<ExternalLinks>): ExternalLinks => {
   const merged: ExternalLinks = {
-    ...DEFAULT_LINKS,
-    ...(links || {})
+    passwordHelp: (links?.passwordHelp || '').trim() || DEFAULT_LINKS.passwordHelp,
+    aiGenerator: (links?.aiGenerator || '').trim() || DEFAULT_LINKS.aiGenerator,
+    aiAnalysis: (links?.aiAnalysis || '').trim() || DEFAULT_LINKS.aiAnalysis,
+    adminEmailDisplay: (links?.adminEmailDisplay || '').trim() || DEFAULT_LINKS.adminEmailDisplay
   };
-  if (!merged.aiAnalysis || merged.aiAnalysis.includes(LEGACY_AI_ANALYSIS_ID)) {
+  if (!merged.aiAnalysis || LEGACY_AI_ANALYSIS_IDS.some(id => merged.aiAnalysis.includes(id))) {
     merged.aiAnalysis = NEW_AI_ANALYSIS_URL;
   }
   return merged;
@@ -142,16 +147,36 @@ const App: React.FC = () => {
     localStorage.setItem('cbt_admin_pass', adminPassword);
   }, [adminPassword]);
 
+  const refreshGlobalSettingsFromCloud = () => {
+    getGlobalSettings()
+      .then(cloudSettings => {
+        if (!cloudSettings) return;
+        if (cloudSettings.adminPassword) {
+          setAdminPassword(cloudSettings.adminPassword);
+        }
+        setSettings(prev => ({
+          ...prev,
+          timerMinutes: cloudSettings.timerMinutes || prev.timerMinutes,
+          showScoreOnResult: cloudSettings.showScoreOnResult !== undefined ? Boolean(cloudSettings.showScoreOnResult) : true,
+          showPdfOnResult: Boolean(cloudSettings.showPdfOnResult ?? false),
+          externalLinks: normalizeExternalLinks(cloudSettings.externalLinks)
+        }));
+      })
+      .catch(() => {});
+  };
+
   useEffect(() => {
-    // We removed automatic sync with cloud on mount to respect the user's request
-    // for manual sync only. Settings and questions are now strictly local (localStorage)
-    // until the user clicks "TARIK DATA SERVER" or "KIRIM KE CLOUD".
+    // Bank soal tetap disinkronkan secara manual, sedangkan pengaturan & link global
+    // ditarik ringan dari server agar tautan Admin Pusat selalu terbaru di semua perangkat.
     setSyncStatus('idle');
+    refreshGlobalSettingsFromCloud();
   }, []);
 
   useEffect(() => {
     if (view === 'admin-panel') {
       autoCleanupSubmissionsIfDue().catch(() => {});
+    } else if (view === 'login' || view === 'analysis-panel') {
+      refreshGlobalSettingsFromCloud();
     }
   }, [view]);
 

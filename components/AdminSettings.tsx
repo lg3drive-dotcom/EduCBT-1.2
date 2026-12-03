@@ -194,7 +194,12 @@ const AdminSettings: React.FC<AdminSettingsProps> = ({
     ...settings,
     timerMinutes: parseInt(timer) || 60,
     adminPassword: newAdminPass,
-    externalLinks: links,
+    externalLinks: {
+      passwordHelp: links.passwordHelp.trim(),
+      aiGenerator: links.aiGenerator.trim(),
+      aiAnalysis: links.aiAnalysis.trim(),
+      adminEmailDisplay: links.adminEmailDisplay.trim()
+    },
     showScoreOnResult,
     showPdfOnResult,
     ...overrides
@@ -993,8 +998,16 @@ const AdminSettings: React.FC<AdminSettingsProps> = ({
                 </div>
               </div>
               
-              <div className="pt-2 border-t border-slate-100">
-                 <p className="text-[9px] text-slate-400 font-bold uppercase tracking-widest text-center italic">Jika di masa depan ada penambahan link eksternal baru, akan otomatis muncul di panel ini.</p>
+              <div className="pt-3 border-t border-slate-100 space-y-3">
+                 <button
+                   type="button"
+                   onClick={handleSaveAllSettings}
+                   disabled={isSavingCloudSettings}
+                   className="w-full bg-purple-600 hover:bg-purple-700 disabled:opacity-50 text-white font-black py-3.5 rounded-xl text-[10px] uppercase tracking-widest shadow-lg shadow-purple-100 transition-all active:scale-95 cursor-pointer"
+                 >
+                   {isSavingCloudSettings ? 'Menyimpan ke Cloud...' : 'Simpan Link Eksternal'}
+                 </button>
+                 <p className="text-[9px] text-slate-400 font-bold uppercase tracking-widest text-center italic">Perubahan link langsung tersimpan &amp; tersinkron ke server Supabase.</p>
               </div>
             </div>
           </div>
