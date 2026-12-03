@@ -10,6 +10,7 @@ import AdminSettings from './components/AdminSettings.tsx';
 import ConfirmIdentity from './components/ConfirmIdentity.tsx';
 import AdminGuide from './components/AdminGuide.tsx';
 import ExamPrintModal from './components/ExamPrintModal.tsx';
+import AllScoresPanel from './components/AllScoresPanel.tsx';
 import { generateResultPDF } from './services/pdfService.ts';
 import { exportSubmissionsToExcel, exportMultiSheetAnalysis } from './services/excelService.ts';
 import { 
@@ -34,7 +35,7 @@ import {
 } from './utils.ts';
 import { GEMINI_QUESTION_PROMPT_TEMPLATE } from './constants/aiPrompt.ts';
 
-type ViewMode = 'login' | 'confirm-data' | 'quiz' | 'result' | 'admin-auth' | 'admin-panel' | 'analysis-panel';
+type ViewMode = 'login' | 'confirm-data' | 'quiz' | 'result' | 'admin-auth' | 'admin-panel' | 'analysis-panel' | 'all-scores-panel';
 type AdminSubView = 'bank-soal' | 'admin-pusat';
 
 const LEGACY_AI_ANALYSIS_ID = '1afFf_jTM-k2WAA_dnF9ZYxR_LJ_0lQLr';
@@ -761,6 +762,7 @@ const App: React.FC = () => {
               <div className="space-y-4">
                 <button onClick={() => setView('admin-auth')} className="w-full bg-white/5 hover:bg-white/10 p-4 rounded-2xl text-[10px] font-black uppercase tracking-widest border border-white/5 transition-all text-white">Administrator</button>
                 <button onClick={() => setView('analysis-panel')} className="w-full bg-blue-600/10 hover:bg-blue-600/20 p-4 rounded-2xl text-[10px] font-black uppercase tracking-widest border border-blue-500/30 transition-all text-blue-400">📊 ANALISIS HASIL</button>
+                <button onClick={() => setView('all-scores-panel')} className="w-full bg-emerald-600/10 hover:bg-emerald-600/20 p-4 rounded-2xl text-[10px] font-black uppercase tracking-widest border border-emerald-500/30 transition-all text-emerald-400">📋 NILAI SISWA SEMUA TOKEN</button>
                 <p className="text-[10px] text-center font-bold text-slate-500 uppercase">{currentLinks.adminEmailDisplay}</p>
               </div>
             </div>
@@ -947,6 +949,10 @@ const App: React.FC = () => {
              </div>
           </div>
         </div>
+      )}
+
+      {view === 'all-scores-panel' && (
+        <AllScoresPanel onBack={() => setView('login')} />
       )}
 
       {view === 'confirm-data' && (

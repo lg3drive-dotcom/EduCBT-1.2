@@ -237,8 +237,22 @@ export const getLiveExamData = async (studentToken: string) => {
   } catch (err: any) { throw new Error(err.message); }
 };
 
+export interface SubmissionScoreRecord {
+  id: string;
+  studentName: string;
+  className: string;
+  schoolOrigin: string;
+  token: string;
+  score: number;
+  timestamp: number;
+  durationSeconds: number | null;
+}
+
 export const submitResultToCloud = async (result: QuizResult, subjectName?: string): Promise<{success: boolean, error?: string}> => {
   try {
+    const cleanToken = (result.identity.token || '').trim().toUpperCase();
+    const durationSeconds = Math.max(0, Math.round(Number(result.duration) || 0));
+
     const payload: any = {
       id: result.id, 
       student_name: result.identity.name, 
@@ -247,22 +261,23 @@ export const submitResultToCloud = async (result: QuizResult, subjectName?: stri
       score: Number(result.score) || 0,
       answers: result.answers || {}, 
       timestamp: result.timestamp || Date.now(), 
-      subject: result.identity.token.toUpperCase(),
-      subject_token: result.identity.token.toUpperCase(),
-      subject_name: subjectName || 'Ujian Digital' 
+      subject: cleanToken,
+      subject_token: cleanToken,
+      ai_scoring: {
+        duration_seconds: durationSeconds,
+        subject_name: subjectName || 'Ujian Digital'
+      }
     };
 
     const cleanPayload = sanitizeData(payload);
     const { error } = await supabase.from('submissions').insert([cleanPayload]);
     
-    // Jika kolom subject_name atau subject_token tidak ditemukan (error schema cache)
-    if (error && (error.message.includes('subject_name') || error.message.includes('subject_token') || error.message.includes('school_origin'))) {
+    // Fallback jika ada kolom opsional yang belum tersedia di skema Supabase
+    if (error && (error.message.includes('subject_token') || error.message.includes('school_origin') || error.message.includes('ai_scoring'))) {
         console.warn("Mendeteksi ketidakcocokan kolom database. Mencoba mengirim ulang tanpa kolom tambahan...");
-        
-        // Hapus kolom yang sering bermasalah jika belum dibuat di Supabase user
-        delete cleanPayload.subject_name;
-        delete cleanPayload.subject_token;
-        // Opsional: delete cleanPayload.school_origin; // Jika school_origin juga belum ada
+        if (error.message.includes('subject_token')) delete cleanPayload.subject_token;
+        if (error.message.includes('school_origin')) delete cleanPayload.school_origin;
+        if (error.message.includes('ai_scoring')) delete cleanPayload.ai_scoring;
         
         const { error: retryError } = await supabase.from('submissions').insert([cleanPayload]);
         if (retryError) return { success: false, error: `Retry Gagal: ${retryError.message}` };
@@ -282,6 +297,59 @@ export const fetchSubmissionsByToken = async (token: string): Promise<any[]> => 
 
   if (error) throw error;
   return data || [];
+};
+
+export const fetchAllSubmissions = async (): Promise<SubmissionScoreRecord[]> => {
+  const pageSize = 1000;
+  let from = 0;
+  const allRows: any[] = [];
+
+  while (true) {
+    const { data, error } = await supabase
+      .from('submissions')
+      .select('id, student_name, class_name, school_origin, score, timestamp, subject, subject_token, ai_scoring')
+      .order('timestamp', { ascending: false })
+      .range(from, from + pageSize - 1);
+
+    if (error) throw error;
+    if (!data || data.length === 0) break;
+
+    allRows.push(...data);
+    if (data.length < pageSize) break;
+    from += pageSize;
+  }
+
+  return allRows.map(row => {
+    const tokenCandidate =
+      row.subject_token && String(row.subject_token).trim() !== '-' && String(row.subject_token).trim() !== ''
+        ? String(row.subject_token)
+        : String(row.subject || '-');
+
+    const rawDuration =
+      row.duration ??
+      row.duration_seconds ??
+      row.ai_scoring?.duration_seconds ??
+      row.ai_scoring?.durationSeconds ??
+      null;
+
+    const parsedDuration =
+      typeof rawDuration === 'number' && Number.isFinite(rawDuration)
+        ? rawDuration
+        : typeof rawDuration === 'string' && rawDuration.trim() !== '' && !Number.isNaN(Number(rawDuration))
+          ? Number(rawDuration)
+          : null;
+
+    return {
+      id: String(row.id),
+      studentName: String(row.student_name || '-'),
+      className: String(row.class_name || '-'),
+      schoolOrigin: String(row.school_origin || '-'),
+      token: tokenCandidate.trim().toUpperCase() || '-',
+      score: Number(row.score) || 0,
+      timestamp: Number(row.timestamp) || 0,
+      durationSeconds: parsedDuration
+    };
+  });
 };
 
 export const deleteQuestionsByTokenFromCloud = async (tokens: string[] | string): Promise<{ success: boolean; count?: number | null; error?: string }> => {

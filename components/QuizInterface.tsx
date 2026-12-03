@@ -135,7 +135,10 @@ const QuizInterface: React.FC<QuizInterfaceProps> = ({ questions, identity, time
   const requestFullscreen = () => {
     const elem = document.documentElement;
     if (elem.requestFullscreen) {
-      elem.requestFullscreen().then(() => setIsFullscreen(true)).catch(() => alert("Gagal mengaktifkan mode ujian."));
+      elem.requestFullscreen().then(() => {
+        startTime.current = Date.now();
+        setIsFullscreen(true);
+      }).catch(() => alert("Gagal mengaktifkan mode ujian."));
     }
   };
 
@@ -172,6 +175,10 @@ const QuizInterface: React.FC<QuizInterfaceProps> = ({ questions, identity, time
       document.exitFullscreen().catch(() => {});
     }
 
+    const elapsedByTimer = Math.max(0, timeLimitMinutes * 60 - timeLeft);
+    const elapsedByWall = Math.max(1, Math.round((Date.now() - startTime.current) / 1000));
+    const finalDurationSeconds = elapsedByTimer > 0 ? elapsedByTimer : elapsedByWall;
+
     onFinish({ 
       id: Date.now().toString(), 
       identity, 
@@ -180,7 +187,7 @@ const QuizInterface: React.FC<QuizInterfaceProps> = ({ questions, identity, time
       answers: latestAnswers, 
       manualCorrections: {}, 
       timestamp: Date.now(), 
-      duration: Math.round((Date.now() - startTime.current) / 1000), 
+      duration: finalDurationSeconds, 
       isCorrected: false 
     });
   };
