@@ -112,15 +112,29 @@ const AllScoresPanel: React.FC<AllScoresPanelProps> = ({ onBack }) => {
   }, [records]);
 
   const filteredRecords = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+    const searchTerms = searchQuery
+      .split(',')
+      .map(term => term.trim().toLowerCase())
+      .filter(Boolean);
+
     const filtered = records.filter(r => {
       const matchesToken = !tokenFilter || r.token === tokenFilter;
-      const matchesSearch =
-        !q ||
-        r.studentName.toLowerCase().includes(q) ||
-        r.token.toLowerCase().includes(q) ||
-        r.className.toLowerCase().includes(q);
-      return matchesToken && matchesSearch;
+      if (!matchesToken) return false;
+      if (searchTerms.length === 0) return true;
+
+      const nameText = r.studentName.toLowerCase();
+      const classText = r.className.toLowerCase();
+      const fullClassText = r.className && r.className !== '-' ? `kelas ${classText}` : '';
+      const tokenText = r.token.toLowerCase();
+      const schoolText = (r.schoolOrigin || '').toLowerCase();
+
+      return searchTerms.every(term =>
+        nameText.includes(term) ||
+        classText.includes(term) ||
+        fullClassText.includes(term) ||
+        tokenText.includes(term) ||
+        schoolText.includes(term)
+      );
     });
 
     return [...filtered].sort((a, b) => {
@@ -225,7 +239,7 @@ const AllScoresPanel: React.FC<AllScoresPanelProps> = ({ onBack }) => {
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Cari nama siswa, kelas, atau token..."
+              placeholder="Cari (pisahkan koma): nama, kelas, token..."
               className="col-span-2 sm:col-span-5 w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-800 outline-none focus:border-blue-600"
             />
             <select
