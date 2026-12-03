@@ -762,7 +762,6 @@ const App: React.FC = () => {
               <div className="space-y-4">
                 <button onClick={() => setView('admin-auth')} className="w-full bg-white/5 hover:bg-white/10 p-4 rounded-2xl text-[10px] font-black uppercase tracking-widest border border-white/5 transition-all text-white">Administrator</button>
                 <button onClick={() => setView('analysis-panel')} className="w-full bg-blue-600/10 hover:bg-blue-600/20 p-4 rounded-2xl text-[10px] font-black uppercase tracking-widest border border-blue-500/30 transition-all text-blue-400">📊 ANALISIS HASIL</button>
-                <button onClick={() => setView('all-scores-panel')} className="w-full bg-emerald-600/10 hover:bg-emerald-600/20 p-4 rounded-2xl text-[10px] font-black uppercase tracking-widest border border-emerald-500/30 transition-all text-emerald-400">📋 NILAI SISWA SEMUA TOKEN</button>
                 <p className="text-[10px] text-center font-bold text-slate-500 uppercase">{currentLinks.adminEmailDisplay}</p>
               </div>
             </div>
@@ -933,7 +932,15 @@ const App: React.FC = () => {
                    </div>
                 </div>
 
-                <div className="mb-10">
+                <div className="mb-10 space-y-4">
+                   <button
+                     type="button"
+                     onClick={() => setView('all-scores-panel')}
+                     className="w-full inline-flex items-center justify-center gap-3 bg-emerald-600 hover:bg-emerald-700 text-white font-black py-5 px-10 rounded-[2rem] shadow-xl shadow-emerald-900/20 transition-all active:scale-95 text-xs uppercase tracking-[0.2em] cursor-pointer"
+                   >
+                     <span>📋</span>
+                     <span>Lihat Nilai Siswa (Semua Token)</span>
+                   </button>
                    <a 
                      href={currentLinks.aiAnalysis} 
                      target="_blank" 
@@ -952,7 +959,7 @@ const App: React.FC = () => {
       )}
 
       {view === 'all-scores-panel' && (
-        <AllScoresPanel onBack={() => setView('login')} />
+        <AllScoresPanel onBack={() => setView('analysis-panel')} />
       )}
 
       {view === 'confirm-data' && (
