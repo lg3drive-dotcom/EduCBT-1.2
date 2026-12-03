@@ -239,7 +239,7 @@ const AllScoresPanel: React.FC<AllScoresPanelProps> = ({ onBack }) => {
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Cari (pisahkan koma): nama, kelas, token..."
+              placeholder="Cari (pisahkan koma): nama, kelas, npsn, token..."
               className="col-span-2 sm:col-span-5 w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-800 outline-none focus:border-blue-600"
             />
             <select
@@ -297,6 +297,7 @@ const AllScoresPanel: React.FC<AllScoresPanelProps> = ({ onBack }) => {
                 <th className="px-2.5 py-2.5 sm:px-4 sm:py-3.5 w-10 text-center">No</th>
                 <th className="px-2.5 py-2.5 sm:px-4 sm:py-3.5 whitespace-nowrap">Timestamp</th>
                 <th className="px-2.5 py-2.5 sm:px-4 sm:py-3.5">Nama</th>
+                <th className="px-2.5 py-2.5 sm:px-4 sm:py-3.5 whitespace-nowrap">NPSN</th>
                 <th className="px-2.5 py-2.5 sm:px-4 sm:py-3.5 whitespace-nowrap">Token</th>
                 <th className="px-2.5 py-2.5 sm:px-4 sm:py-3.5 text-center whitespace-nowrap">Skor</th>
                 <th className="px-2.5 py-2.5 sm:px-4 sm:py-3.5 whitespace-nowrap">Waktu Lama Mengerjakan</th>
@@ -316,6 +317,9 @@ const AllScoresPanel: React.FC<AllScoresPanelProps> = ({ onBack }) => {
                     {(row.className && row.className !== '-') && (
                       <p className="text-[10px] font-bold text-slate-400">Kelas {row.className}</p>
                     )}
+                  </td>
+                  <td className="px-2.5 py-2.5 sm:px-4 sm:py-3 font-mono font-bold text-slate-600 whitespace-nowrap">
+                    {row.schoolOrigin || '-'}
                   </td>
                   <td className="px-2.5 py-2.5 sm:px-4 sm:py-3 whitespace-nowrap">
                     <span className="inline-block px-2 py-0.5 sm:px-2.5 sm:py-1 bg-blue-50 text-blue-700 border border-blue-200 rounded-md sm:rounded-lg font-black text-[10px] uppercase tracking-wider">
