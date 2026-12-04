@@ -1190,9 +1190,16 @@ export const generateOfflineExamHtml = (
     if (state.view === 'result' && state.lastResult) {
       var res = state.lastResult;
       var reportText = buildWhatsappReport(res);
+      var buildWaHref = function(rawNum) {
+        var d = (rawNum || '').replace(/\\D/g, '');
+        if (d.indexOf('0') === 0) d = '62' + d.slice(1);
+        else if (d.indexOf('8') === 0) d = '62' + d;
+        return d
+          ? ('https://wa.me/' + d + '?text=' + encodeURIComponent(reportText))
+          : ('https://wa.me/?text=' + encodeURIComponent(reportText));
+      };
       var waNum = (state.customWaNumber || '').replace(/\\D/g, '');
-      if (waNum.indexOf('0') === 0) waNum = '62' + waNum.slice(1);
-      var waUrl = 'https://wa.me/' + waNum + '?text=' + encodeURIComponent(reportText);
+      var waUrl = buildWaHref(state.customWaNumber);
 
       app.innerHTML =
         '<div class="result-wrap"><div class="result-card">' +
@@ -1209,11 +1216,11 @@ export const generateOfflineExamHtml = (
             '<div><span>Lama Mengerjakan</span><strong>' + esc(formatDuration(res.duration)) + '</strong></div>' +
           '</div>' +
           '<div style="text-align:left;margin-bottom:14px;">' +
-            '<label style="display:block;font-size:10px;font-weight:900;color:#64748b;text-transform:uppercase;margin-bottom:4px;">Nomor WhatsApp Guru Tujuan:</label>' +
-            '<input id="inp-wa-dest" type="text" value="' + esc(state.customWaNumber) + '" placeholder="Contoh: 62877xxxx atau 0877xxxx" class="cbt-input" style="padding:10px 14px;font-size:13px;" />' +
+            '<label style="display:block;font-size:10px;font-weight:900;color:#64748b;text-transform:uppercase;margin-bottom:4px;">Nomor WhatsApp Tujuan (Opsional — Kosongkan untuk Pilih Kontak):</label>' +
+            '<input id="inp-wa-dest" type="text" value="' + esc(state.customWaNumber) + '" placeholder="Kosongkan untuk pilih kontak di WhatsApp, atau isi 08xx" class="cbt-input" style="padding:10px 14px;font-size:13px;" />' +
           '</div>' +
           '<div class="result-actions">' +
-            '<a id="btn-send-wa" href="' + waUrl + '" target="_blank" rel="noopener noreferrer" class="btn-wa">&#128242; KIRIM LAPORAN KE WHATSAPP</a>' +
+            '<a id="btn-send-wa" href="' + waUrl + '" target="_blank" rel="noopener noreferrer" class="btn-wa">&#128242; ' + (waNum ? 'KIRIM LAPORAN KE WHATSAPP' : 'KIRIM KE WHATSAPP (PILIH KONTAK)') + '</a>' +
             '<button type="button" id="btn-copy-wa" class="btn-copy">' + (state.copyNotice || 'SALIN TEKS LAPORAN WHATSAPP') + '</button>' +
             '<button type="button" id="btn-dl-recap" class="btn-html">&#128196; UNDUH REKAP HASIL (.HTML)</button>' +
             '<button type="button" id="btn-restart" class="btn-back-login">KEMBALI KE LOGIN</button>' +
@@ -1222,19 +1229,11 @@ export const generateOfflineExamHtml = (
 
       document.getElementById('inp-wa-dest').oninput = function(e) {
         state.customWaNumber = e.target.value;
-        var d = (state.customWaNumber || '').replace(/\\D/g, '');
-        if (d.indexOf('0') === 0) d = '62' + d.slice(1);
+        var digits = (state.customWaNumber || '').replace(/\\D/g, '');
         var a = document.getElementById('btn-send-wa');
-        if (a) a.setAttribute('href', 'https://wa.me/' + d + '?text=' + encodeURIComponent(reportText));
-      };
-
-      document.getElementById('btn-send-wa').onclick = function(ev) {
-        var d = (state.customWaNumber || '').replace(/\\D/g, '');
-        if (!d) {
-          ev.preventDefault();
-          state.copyNotice = 'ISI NOMOR WHATSAPP GURU DULU!';
-          render();
-          setTimeout(function(){ state.copyNotice = ''; render(); }, 2500);
+        if (a) {
+          a.setAttribute('href', buildWaHref(state.customWaNumber));
+          a.innerHTML = '&#128242; ' + (digits ? 'KIRIM LAPORAN KE WHATSAPP' : 'KIRIM KE WHATSAPP (PILIH KONTAK)');
         }
       };
 

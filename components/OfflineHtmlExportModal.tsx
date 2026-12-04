@@ -46,7 +46,12 @@ const OfflineHtmlExportModal: React.FC<OfflineHtmlExportModalProps> = ({
   const [subjectName, setSubjectName] = useState('');
   const [timerMinutes, setTimerMinutes] = useState('60');
   const [whatsappNumber, setWhatsappNumber] = useState(() => {
-    return localStorage.getItem(STORAGE_WA_KEY) || '087763999351';
+    try {
+      const saved = localStorage.getItem(STORAGE_WA_KEY);
+      return saved !== null ? saved : '';
+    } catch {
+      return '';
+    }
   });
   const [embedImages, setEmbedImages] = useState(true);
   const [showScoreOnResult, setShowScoreOnResult] = useState(true);
@@ -132,10 +137,6 @@ const OfflineHtmlExportModal: React.FC<OfflineHtmlExportModalProps> = ({
       return;
     }
     const normalizedWa = normalizeWhatsappNumber(whatsappNumber);
-    if (!normalizedWa) {
-      setStatusMsg({ type: 'error', text: 'Masukkan nomor WhatsApp Guru penerima laporan nilai.' });
-      return;
-    }
 
     try {
       localStorage.setItem(STORAGE_WA_KEY, whatsappNumber.trim());
@@ -320,17 +321,17 @@ const OfflineHtmlExportModal: React.FC<OfflineHtmlExportModalProps> = ({
 
             <div className="sm:col-span-2">
               <label className="block text-[10px] font-black text-slate-500 uppercase tracking-wider mb-1.5">
-                Nomor WhatsApp Guru (Tujuan Pengiriman Nilai Siswa)
+                Nomor WhatsApp Guru (Opsional — Kosongkan untuk Pilih Kontak Sendiri)
               </label>
               <input
                 type="text"
                 value={whatsappNumber}
                 onChange={(e) => setWhatsappNumber(e.target.value)}
-                placeholder="Contoh: 087763999351 atau 6287763999351"
+                placeholder="Kosongkan agar siswa pilih kontak WhatsApp sendiri, atau isi mis: 087763999351"
                 className="w-full px-3.5 py-2.5 bg-emerald-50/70 border border-emerald-200 rounded-xl text-xs font-black text-emerald-900 outline-none focus:border-emerald-600"
               />
               <p className="text-[10px] text-slate-400 font-medium mt-1">
-                Format akan otomatis disesuaikan menjadi <code>wa.me/62...</code> saat siswa menekan tombol Kirim ke WhatsApp.
+                Jika diisi, otomatis mengarah ke <code>wa.me/62...</code>. Jika dikosongkan, siswa bebas memilih kontak atau grup langsung di WhatsApp.
               </p>
             </div>
           </div>
