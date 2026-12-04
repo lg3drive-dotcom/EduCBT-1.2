@@ -1,6 +1,6 @@
 
 import React, { useState, useRef, useMemo, useEffect } from 'react';
-import { Question, Subject, QuestionType, CognitiveLevel } from '../types.ts';
+import { Question, Subject, QuestionType, CognitiveLevel, AppSettings } from '../types.ts';
 import { SUBJECT_LIST, BLOOM_LEVELS, PUSPENDIK_LEVELS, COGNITIVE_LEVELS } from '../constants.ts';
 import { generateQuestionBankPDF } from '../services/pdfService.ts';
 import { downloadImportTemplate, importQuestionsFromExcel, exportQuestionsToExcel } from '../services/excelService.ts';
@@ -8,11 +8,13 @@ import MathText from './MathText.tsx';
 import { GEMINI_QUESTION_PROMPT_TEMPLATE } from '../constants/aiPrompt.ts';
 import { copyToClipboard, normalizeImageUrl } from '../utils.ts';
 import ExamPrintModal from './ExamPrintModal.tsx';
+import OfflineHtmlExportModal from './OfflineHtmlExportModal.tsx';
 import SafeImage from './SafeImage.tsx';
 
 interface QuestionManagerProps {
   questions: Question[];
   activeToken: string;
+  appSettings?: AppSettings;
   onAdd: (q: any) => void;
   onUpdate: (q: Question) => void;
   onSoftDelete: (id: string) => void;
@@ -22,7 +24,7 @@ interface QuestionManagerProps {
 }
 
 const QuestionManager: React.FC<QuestionManagerProps> = ({ 
-  questions, activeToken, onAdd, onUpdate, onSoftDelete, onPermanentDelete, onRestore, onImportQuestions
+  questions, activeToken, appSettings, onAdd, onUpdate, onSoftDelete, onPermanentDelete, onRestore, onImportQuestions
 }) => {
   const [activeTab, setActiveTab] = useState<'active' | 'trash'>('active');
   const [subjectFilter, setSubjectFilter] = useState<string>('');
@@ -37,6 +39,7 @@ const QuestionManager: React.FC<QuestionManagerProps> = ({
   const [importMode, setImportMode] = useState<'append' | 'replace'>('append');
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
+  const [isOfflineHtmlOpen, setIsOfflineHtmlOpen] = useState(false);
 
   // States for Prompt AI (Gemini)
   const [isPromptModalOpen, setIsPromptModalOpen] = useState(false);
@@ -753,6 +756,15 @@ const QuestionManager: React.FC<QuestionManagerProps> = ({
                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
                </svg>
                <span>CETAK NASKAH SOAL</span>
+             </button>
+             <button
+               type="button"
+               onClick={() => setIsOfflineHtmlOpen(true)}
+               className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[10px] font-black bg-emerald-600 hover:bg-emerald-700 text-white transition-all shadow-sm active:scale-95 cursor-pointer ml-1"
+               title="Download Paket Soal Offline (.HTML) untuk dikerjakan siswa tanpa internet"
+             >
+               <span>📦</span>
+               <span>OFFLINE (.HTML)</span>
              </button>
           </div>
 
@@ -1708,6 +1720,16 @@ const QuestionManager: React.FC<QuestionManagerProps> = ({
         onClose={() => setIsPrintModalOpen(false)}
         questions={questions}
         initialToken={tokenFilter || activeToken}
+        appSettings={appSettings}
+      />
+
+      {/* MODAL DOWNLOAD SOAL OFFLINE (.HTML) */}
+      <OfflineHtmlExportModal
+        isOpen={isOfflineHtmlOpen}
+        onClose={() => setIsOfflineHtmlOpen(false)}
+        questions={questions}
+        initialToken={tokenFilter || activeToken}
+        appSettings={appSettings}
       />
     </div>
   );

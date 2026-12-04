@@ -12,6 +12,7 @@ import {
 import { exportSubmissionsToExcel, downloadImportTemplate, importQuestionsFromExcel } from '../services/excelService';
 import { copyToClipboard } from '../utils';
 import ExamPrintModal from './ExamPrintModal';
+import OfflineHtmlExportModal from './OfflineHtmlExportModal';
 
 interface AdminSettingsProps {
   settings: AppSettings;
@@ -101,6 +102,7 @@ const AdminSettings: React.FC<AdminSettingsProps> = ({
   // Print Modal states
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
   const [printModalToken, setPrintModalToken] = useState('');
+  const [isOfflineHtmlOpen, setIsOfflineHtmlOpen] = useState(false);
   
   // Reset confirmation modal
   const [isResetModalOpen, setIsResetModalOpen] = useState(false);
@@ -752,6 +754,17 @@ const AdminSettings: React.FC<AdminSettingsProps> = ({
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
                   </svg>
                   <span>🖨️ CETAK NASKAH SOAL (STANDAR SEKOLAH)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPrintModalToken(selectedTokens[0] || (availableTokens[0] || ''));
+                    setIsOfflineHtmlOpen(true);
+                  }}
+                  className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-black py-3 rounded-xl shadow-md shadow-emerald-100 text-[10px] uppercase tracking-widest transition-all flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <span>📦</span>
+                  <span>DOWNLOAD SOAL OFFLINE (.HTML)</span>
                 </button>
                 <button onClick={handleExportJSON} disabled={selectedTokens.length === 0} className="w-full bg-slate-900 disabled:opacity-20 text-white font-black py-3 rounded-xl text-[10px] uppercase tracking-widest transition-all">Export JSON (Backup)</button>
                 <input type="file" ref={fileInputRef} className="hidden" accept=".json,.xlsx,.xls" onChange={handleFileChange} />
@@ -1667,6 +1680,15 @@ const AdminSettings: React.FC<AdminSettingsProps> = ({
       <ExamPrintModal
         isOpen={isPrintModalOpen}
         onClose={() => setIsPrintModalOpen(false)}
+        questions={questions}
+        initialToken={printModalToken}
+        appSettings={settings}
+      />
+
+      {/* MODAL DOWNLOAD SOAL OFFLINE (.HTML) */}
+      <OfflineHtmlExportModal
+        isOpen={isOfflineHtmlOpen}
+        onClose={() => setIsOfflineHtmlOpen(false)}
         questions={questions}
         initialToken={printModalToken}
         appSettings={settings}

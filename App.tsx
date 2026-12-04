@@ -10,6 +10,7 @@ import AdminSettings from './components/AdminSettings.tsx';
 import ConfirmIdentity from './components/ConfirmIdentity.tsx';
 import AdminGuide from './components/AdminGuide.tsx';
 import ExamPrintModal from './components/ExamPrintModal.tsx';
+import OfflineHtmlExportModal from './components/OfflineHtmlExportModal.tsx';
 import AllScoresPanel from './components/AllScoresPanel.tsx';
 import { generateResultPDF } from './services/pdfService.ts';
 import { exportMultiSheetAnalysis } from './services/excelService.ts';
@@ -95,8 +96,9 @@ const App: React.FC = () => {
   const [invalidTokenEntered, setInvalidTokenEntered] = useState('');
   const [waNumberCopied, setWaNumberCopied] = useState(false);
 
-  // Global Exam Print Modal State
+  // Global Exam Print & Offline HTML Modal States
   const [isGlobalPrintOpen, setIsGlobalPrintOpen] = useState(false);
+  const [isOfflineHtmlOpen, setIsOfflineHtmlOpen] = useState(false);
 
   // Full Data States
   const [fullDownloadToken, setFullDownloadToken] = useState('');
@@ -670,6 +672,14 @@ const App: React.FC = () => {
                 </svg>
                 <span>Cetak Naskah Ujian 🖨️</span>
               </button>
+              <button 
+                onClick={() => { setIsOfflineHtmlOpen(true); setIsMobileMenuOpen(false); }}
+                className="w-full flex items-center gap-3 p-4 hover:bg-white/5 rounded-xl font-bold uppercase text-[10px] tracking-widest text-teal-300 border border-transparent hover:border-teal-500/20 transition-all text-left cursor-pointer"
+                title="Download File Soal Offline (.HTML) untuk dikirim ke siswa"
+              >
+                <span className="text-sm shrink-0">📦</span>
+                <span>Soal Offline (.HTML)</span>
+              </button>
               <button onClick={() => setShowGuide(true)} className="w-full flex items-center gap-3 p-4 hover:bg-white/5 rounded-xl font-bold uppercase text-[10px] tracking-widest text-emerald-400 border border-transparent hover:border-emerald-500/20 transition-all">Panduan</button>
             </nav>
 
@@ -735,6 +745,7 @@ const App: React.FC = () => {
               <QuestionManager 
                 questions={questions} 
                 activeToken="" 
+                appSettings={settings}
                 onAdd={(q) => setQuestions(prev => [...prev, { ...q, id: Date.now().toString(), isDeleted: false }])} 
                 onUpdate={(updated) => setQuestions(prev => prev.map(q => q.id === updated.id ? updated : q))} 
                 onSoftDelete={(id) => setQuestions(prev => prev.map(item => item.id === id ? { ...item, isDeleted: true } : item))} 
@@ -1089,6 +1100,14 @@ const App: React.FC = () => {
       <ExamPrintModal
         isOpen={isGlobalPrintOpen}
         onClose={() => setIsGlobalPrintOpen(false)}
+        questions={questions}
+        appSettings={settings}
+      />
+
+      {/* GLOBAL OFFLINE HTML EXPORT MODAL */}
+      <OfflineHtmlExportModal
+        isOpen={isOfflineHtmlOpen}
+        onClose={() => setIsOfflineHtmlOpen(false)}
         questions={questions}
         appSettings={settings}
       />
