@@ -16,7 +16,8 @@ interface OfflineHtmlExportModalProps {
   appSettings?: AppSettings;
 }
 
-const STORAGE_WA_KEY = 'epro_offline_guru_wa';
+const STORAGE_WA_KEY = 'epro_offline_guru_wa_v2';
+const LEGACY_WA_KEY = 'epro_offline_guru_wa';
 
 const OfflineHtmlExportModal: React.FC<OfflineHtmlExportModalProps> = ({
   isOpen,
@@ -47,8 +48,8 @@ const OfflineHtmlExportModal: React.FC<OfflineHtmlExportModalProps> = ({
   const [timerMinutes, setTimerMinutes] = useState('60');
   const [whatsappNumber, setWhatsappNumber] = useState(() => {
     try {
-      const saved = localStorage.getItem(STORAGE_WA_KEY);
-      return saved !== null ? saved : '';
+      localStorage.removeItem(LEGACY_WA_KEY);
+      return localStorage.getItem(STORAGE_WA_KEY) || '';
     } catch {
       return '';
     }
@@ -66,6 +67,12 @@ const OfflineHtmlExportModal: React.FC<OfflineHtmlExportModalProps> = ({
     setStatusMsg(null);
     setProgress(null);
     setCloudQuestions(null);
+    try {
+      localStorage.removeItem(LEGACY_WA_KEY);
+      setWhatsappNumber(localStorage.getItem(STORAGE_WA_KEY) || '');
+    } catch {
+      setWhatsappNumber('');
+    }
     const cleanedInitial = (initialToken || '').trim().toUpperCase();
     if (cleanedInitial && availableTokensWithCount.some(t => t.token === cleanedInitial)) {
       setSelectedToken(cleanedInitial);
@@ -139,7 +146,9 @@ const OfflineHtmlExportModal: React.FC<OfflineHtmlExportModalProps> = ({
     const normalizedWa = normalizeWhatsappNumber(whatsappNumber);
 
     try {
-      localStorage.setItem(STORAGE_WA_KEY, whatsappNumber.trim());
+      const cleanedWa = whatsappNumber.trim();
+      if (cleanedWa) localStorage.setItem(STORAGE_WA_KEY, cleanedWa);
+      else localStorage.removeItem(STORAGE_WA_KEY);
     } catch {
       // ignore
     }
