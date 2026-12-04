@@ -222,7 +222,7 @@ export const generateOfflineExamHtml = (
   *, *::before, *::after { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background: #f8fafc; color: #1e293b; -webkit-font-smoothing: antialiased; }
   button, input, select, textarea { font-family: inherit; }
-  button { cursor: pointer; }
+  button { cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   .hidden { display: none !important; }
 
   /* LOGIN VIEW */
@@ -281,15 +281,18 @@ export const generateOfflineExamHtml = (
   .notice-amber p { margin: 0; font-size: 12px; color: #b45309; font-weight: 600; line-height: 1.5; }
   .confirm-actions { display: flex; gap: 16px; padding-top: 8px; }
   .btn-cancel { flex: 1; padding: 16px; background: transparent; border: none; font-weight: 900; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.12em; font-size: 11px; }
-  .btn-start { flex: 2; padding: 16px; background: #2563eb; color: #ffffff; border: none; border-radius: 16px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.12em; font-size: 11px; box-shadow: 0 12px 24px -6px rgba(37,99,235,0.4); }
+  .btn-start { flex: 2; padding: 16px; background: #2563eb; color: #ffffff; border: none; border-radius: 16px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.12em; font-size: 11px; box-shadow: 0 12px 24px -6px rgba(37,99,235,0.4); transition: transform 0.1s, background 0.15s; }
+  .btn-start:active { transform: scale(0.98); background: #1d4ed8; }
 
   /* GATE FULLSCREEN VIEW */
   .gate-wrap { min-height: 100vh; background: #0f172a; display: flex; align-items: center; justify-content: center; padding: 24px; text-align: center; }
-  .gate-card { background: #ffffff; border-radius: 32px; padding: 40px; max-width: 480px; width: 100%; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.45); }
+  .gate-card { background: #ffffff; border-radius: 32px; padding: 40px; max-width: 480px; width: 100%; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.45); position: relative; z-index: 2; }
   .gate-icon { width: 80px; height: 80px; background: #dbeafe; color: #2563eb; border-radius: 999px; display: flex; align-items: center; justify-content: center; margin: 0 auto 24px auto; font-size: 32px; }
   .gate-title { font-size: 24px; font-weight: 900; color: #1e293b; margin: 0 0 8px 0; }
   .gate-desc { color: #64748b; font-size: 14px; font-weight: 500; line-height: 1.6; margin: 0 0 28px 0; }
-  .gate-btn { width: 100%; background: #2563eb; color: #ffffff; border: none; font-weight: 900; padding: 16px; border-radius: 16px; text-transform: uppercase; letter-spacing: 0.12em; font-size: 13px; box-shadow: 0 12px 24px -6px rgba(37,99,235,0.4); }
+  .gate-btn { width: 100%; background: #2563eb; color: #ffffff; border: none; font-weight: 900; padding: 16px; border-radius: 16px; text-transform: uppercase; letter-spacing: 0.12em; font-size: 13px; box-shadow: 0 12px 24px -6px rgba(37,99,235,0.4); position: relative; z-index: 5; transition: transform 0.1s, background 0.15s; }
+  .gate-btn:hover { background: #1d4ed8; }
+  .gate-btn:active { transform: scale(0.98); background: #1e40af; }
 
   /* QUIZ INTERFACE */
   .quiz-shell { min-height: 100vh; background: #e2e8f0; display: flex; flex-direction: column; user-select: none; }
@@ -716,6 +719,43 @@ export const generateOfflineExamHtml = (
     }, 300);
   }
 
+  function pad2(n) {
+    var v = Math.max(0, Math.floor(n || 0));
+    return (v < 10 ? '0' : '') + String(v);
+  }
+
+  function cloneObj(src) {
+    var out = {};
+    if (src && typeof src === 'object') {
+      for (var k in src) {
+        if (Object.prototype.hasOwnProperty.call(src, k)) out[k] = src[k];
+      }
+    }
+    return out;
+  }
+
+  function tryRequestFullscreen() {
+    try {
+      var el = document.documentElement;
+      if (!el) return;
+      var fn = el.requestFullscreen || el.webkitRequestFullscreen || el.msRequestFullscreen;
+      if (typeof fn === 'function') {
+        var res = fn.call(el);
+        if (res && typeof res.catch === 'function') {
+          res.catch(function(){});
+        }
+      }
+    } catch (e) {}
+  }
+
+  function enterQuizMode() {
+    if (!loadSession()) state.startTimeMs = Date.now();
+    state.view = 'quiz';
+    startTimer();
+    render();
+    tryRequestFullscreen();
+  }
+
   function startTimer() {
     stopTimer();
     timerHandle = setInterval(function() {
@@ -727,7 +767,7 @@ export const generateOfflineExamHtml = (
       if (tv) {
         var mins = Math.floor(Math.max(0, state.timeLeft) / 60);
         var secs = Math.max(0, state.timeLeft) % 60;
-        tv.textContent = mins + ':' + String(secs).padStart(2, '0');
+        tv.textContent = mins + ':' + pad2(secs);
       }
       if (tb) {
         if (state.timeLeft < 300) tb.classList.add('low');
@@ -748,7 +788,10 @@ export const generateOfflineExamHtml = (
     stopTimer();
     try { localStorage.removeItem(getSessionKey()); } catch (e) {}
     if (document.fullscreenElement && document.exitFullscreen) {
-      try { document.exitFullscreen(); } catch (e) {}
+      try {
+        var ex = document.exitFullscreen();
+        if (ex && typeof ex.catch === 'function') ex.catch(function(){});
+      } catch (e) {}
     }
 
     var correctCount = 0;
@@ -763,11 +806,11 @@ export const generateOfflineExamHtml = (
 
     state.lastResult = {
       id: String(Date.now()),
-      identity: Object.assign({}, state.identity),
+      identity: cloneObj(state.identity),
       score: score,
       correctCount: correctCount,
       totalQuestions: EXAM.questions.length,
-      answers: Object.assign({}, state.answers),
+      answers: cloneObj(state.answers),
       timestamp: Date.now(),
       duration: duration
     };
@@ -779,6 +822,35 @@ export const generateOfflineExamHtml = (
   function render() {
     var app = document.getElementById('app');
     if (!app) return;
+    if (!app.__eproDelegated && typeof app.addEventListener === 'function') {
+      app.__eproDelegated = true;
+      app.addEventListener('click', function(ev) {
+        var target = ev.target;
+        while (target && target !== app) {
+          if (target.id === 'btn-enter-quiz' && state.view === 'gate') {
+            ev.preventDefault();
+            enterQuizMode();
+            return;
+          }
+          target = target.parentNode;
+        }
+      });
+    }
+    try {
+      renderInternal(app);
+    } catch (err) {
+      app.innerHTML =
+        '<div class="gate-wrap"><div class="gate-card">' +
+          '<h2 class="gate-title" style="color:#dc2626;">Terjadi Kendala Tampilan</h2>' +
+          '<p class="gate-desc">' + esc((err && err.message) ? err.message : String(err)) + '</p>' +
+          '<button type="button" id="btn-err-reset" class="gate-btn">KEMBALI KE LOGIN</button>' +
+        '</div></div>';
+      var bReset = document.getElementById('btn-err-reset');
+      if (bReset) bReset.onclick = function() { state.view = 'login'; render(); };
+    }
+  }
+
+  function renderInternal(app) {
 
     if (state.view === 'login') {
       var grades = ['1A','1B','2A','2B','3A','3B','4A','4B','5A','5B','6A','6B','Lainnya'];
@@ -914,21 +986,33 @@ export const generateOfflineExamHtml = (
           '<button type="button" id="btn-enter-quiz" class="gate-btn">' + (hasSaved ? 'PULIHKAN & LANJUTKAN' : 'MASUK MODE UJIAN') + '</button>' +
         '</div></div>';
 
-      document.getElementById('btn-enter-quiz').onclick = function() {
-        var el = document.documentElement;
-        if (el.requestFullscreen) {
-          try { el.requestFullscreen().catch(function(){}); } catch (e) {}
-        }
-        if (!loadSession()) state.startTimeMs = Date.now();
-        state.view = 'quiz';
-        startTimer();
-        render();
-      };
+      var btnEnter = document.getElementById('btn-enter-quiz');
+      if (btnEnter) {
+        btnEnter.onclick = function(ev) {
+          if (ev && ev.preventDefault) ev.preventDefault();
+          if (ev && ev.stopPropagation) ev.stopPropagation();
+          enterQuizMode();
+        };
+      }
       return;
     }
 
     if (state.view === 'quiz') {
+      if (!EXAM.questions || !EXAM.questions.length) {
+        app.innerHTML =
+          '<div class="gate-wrap"><div class="gate-card">' +
+            '<h2 class="gate-title">Soal Kosong</h2>' +
+            '<p class="gate-desc">Paket soal offline ini tidak memiliki butir soal.</p>' +
+            '<button type="button" id="btn-empty-back" class="gate-btn">KEMBALI KE LOGIN</button>' +
+          '</div></div>';
+        var bBackEmpty = document.getElementById('btn-empty-back');
+        if (bBackEmpty) bBackEmpty.onclick = function() { state.view = 'login'; render(); };
+        return;
+      }
+      if (state.currentIdx < 0 || state.currentIdx >= EXAM.questions.length) state.currentIdx = 0;
       var q = EXAM.questions[state.currentIdx];
+      var qOpts = Array.isArray(q.options) ? q.options : [];
+      var qOptImgs = Array.isArray(q.optionImages) ? q.optionImages : [];
       var mins = Math.floor(Math.max(0, state.timeLeft) / 60);
       var secs = Math.max(0, state.timeLeft) % 60;
       var curAns = state.answers[q.id];
@@ -937,13 +1021,13 @@ export const generateOfflineExamHtml = (
       var inputHtml = '';
       if (q.type === EXAM.questionTypes.TRUE_FALSE || q.type === EXAM.questionTypes.MATCH) {
         var lbl = q.tfLabels || { true: 'Benar', false: 'Salah' };
-        var resArr = Array.isArray(curAns) ? curAns : (q.options || []).map(function(){ return null; });
+        var resArr = Array.isArray(curAns) ? curAns : qOpts.map(function(){ return null; });
         inputHtml += '<div class="tf-box"><table class="tf-table"><thead><tr><th>Pernyataan Analisis</th><th style="width:180px;text-align:center;">Pilihan</th></tr></thead><tbody>';
-        for (var r = 0; r < (q.options || []).length; r++) {
-          var oImg = (q.optionImages || [])[r];
+        for (var r = 0; r < qOpts.length; r++) {
+          var oImg = qOptImgs[r];
           var val = resArr[r];
           inputHtml += '<tr><td>' +
-            (q.options[r] ? '<div style="font-size:' + (state.fontSize - 3) + 'px;">' + renderRichText(q.options[r]) + '</div>' : '') +
+            (qOpts[r] ? '<div style="font-size:' + (state.fontSize - 3) + 'px;">' + renderRichText(qOpts[r]) + '</div>' : '') +
             (oImg ? '<img src="' + esc(oImg) + '" data-zoom="' + esc(oImg) + '" class="opt-img" alt="Pernyataan" />' : '') +
             '</td><td><div class="tf-btn-group">' +
             '<button type="button" data-tf-idx="' + r + '" data-tf-val="true" class="tf-btn ' + (val === true ? 'active-true' : '') + '">' + esc(lbl.true) + '</button>' +
@@ -957,15 +1041,15 @@ export const generateOfflineExamHtml = (
         if (isMulti) {
           inputHtml += '<div class="multi-hint">&#9745; Pilih lebih dari satu jawaban yang benar</div>';
         }
-        for (var o = 0; o < (q.options || []).length; o++) {
+        for (var o = 0; o < qOpts.length; o++) {
           var selOpt = isMulti ? (Array.isArray(curAns) && curAns.indexOf(o) !== -1) : curAns === o;
-          var optImg = (q.optionImages || [])[o];
+          var optImg = qOptImgs[o];
           inputHtml += '<div class="opt-row ' + (selOpt ? 'selected' : '') + '" data-opt-idx="' + o + '">' +
             '<div class="opt-marker ' + (isMulti ? 'square' : '') + '">' +
               (isMulti ? (selOpt ? '&#10003;' : '') : String.fromCharCode(65 + o)) +
             '</div>' +
             '<div class="opt-text-col" style="font-size:' + (state.fontSize - 2) + 'px;">' +
-              '<div>' + renderRichText(q.options[o]) + '</div>' +
+              '<div>' + renderRichText(qOpts[o]) + '</div>' +
               (optImg ? '<img src="' + esc(optImg) + '" data-zoom="' + esc(optImg) + '" class="opt-img" alt="Opsi" />' : '') +
             '</div>' +
           '</div>';
@@ -987,7 +1071,7 @@ export const generateOfflineExamHtml = (
         '<div class="quiz-shell">' +
           '<header class="quiz-header">' +
             '<div class="quiz-brand"><div class="quiz-logo">C</div><div><h1 class="quiz-title">E-Pro CBT</h1><p class="quiz-sub">' + esc(EXAM.subjectName) + ' &bull; OFFLINE</p></div></div>' +
-            '<div id="timer-box" class="timer-box ' + (state.timeLeft < 300 ? 'low' : '') + '"><p class="timer-lbl">Sisa Waktu</p><p id="timer-val" class="timer-val">' + mins + ':' + String(secs).padStart(2, '0') + '</p></div>' +
+            '<div id="timer-box" class="timer-box ' + (state.timeLeft < 300 ? 'low' : '') + '"><p class="timer-lbl">Sisa Waktu</p><p id="timer-val" class="timer-val">' + mins + ':' + pad2(secs) + '</p></div>' +
           '</header>' +
           '<div class="quiz-body">' +
             '<main class="quiz-main"><div class="q-container">' +
