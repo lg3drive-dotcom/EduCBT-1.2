@@ -409,9 +409,11 @@ export const generateOfflineExamHtml = (
   .cbt-table { min-width: 100%; border-collapse: collapse; border: 1px solid #cbd5e1; font-size: 14px; }
   .cbt-table th, .cbt-table td { border: 1px solid #cbd5e1; padding: 8px 10px; }
   .cbt-table thead { background: #f1f5f9; font-weight: 900; }
-  .frac { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; margin: 0 2px; font-size: 0.85em; line-height: 1.1; }
-  .frac-num { border-bottom: 1.5px solid currentColor; padding: 0 3px 1px 3px; }
-  .frac-den { padding: 1px 3px 0 3px; }
+  .frac { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; margin: 0 3px; font-size: 0.88em; line-height: 1.15; text-align: center; }
+  .frac-num { border-bottom: 1.5px solid currentColor; padding: 0 4px 1px 4px; width: 100%; }
+  .frac-den { padding: 1px 4px 0 4px; width: 100%; }
+  .math-tex { font-family: 'Times New Roman', Georgia, serif; }
+  .math-tex .tex-text { font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; font-style: normal; }
 </style>
 </head>
 <body>
@@ -449,18 +451,166 @@ export const generateOfflineExamHtml = (
       .replace(/'/g, '&#39;');
   }
 
+  var LATEX_SYMBOLS = {
+    times: '&times;',
+    div: '&divide;',
+    cdot: '&middot;',
+    pm: '&plusmn;',
+    leq: '&le;',
+    le: '&le;',
+    geq: '&ge;',
+    ge: '&ge;',
+    neq: '&ne;',
+    ne: '&ne;',
+    approx: '&approx;',
+    equiv: '&equiv;',
+    degree: '&deg;',
+    circ: '&deg;',
+    angle: '&ang;',
+    triangle: '&#9651;',
+    rightarrow: '&rarr;',
+    to: '&rarr;',
+    leftarrow: '&larr;',
+    Rightarrow: '&rArr;',
+    leftrightarrow: '&harr;',
+    infty: '&infin;',
+    pi: '&pi;',
+    alpha: '&alpha;',
+    beta: '&beta;',
+    gamma: '&gamma;',
+    theta: '&theta;',
+    quad: '&nbsp;&nbsp;',
+    qquad: '&nbsp;&nbsp;&nbsp;&nbsp;',
+    perp: '&perp;',
+    parallel: '&#8741;',
+    sim: '&sim;',
+    cong: '&cong;'
+  };
+
+  function readLatexGroup(str, idx) {
+    while (idx < str.length && (str.charAt(idx) === ' ' || str.charAt(idx) === '\\t' || str.charAt(idx) === '\\n' || str.charAt(idx) === '\\r')) {
+      idx++;
+    }
+    if (idx >= str.length) return { content: '', next: idx };
+    var ch = str.charAt(idx);
+    if (ch === '{') {
+      var depth = 0;
+      var start = idx + 1;
+      for (var i = idx; i < str.length; i++) {
+        var c = str.charAt(i);
+        if (c === '\\\\' && i + 1 < str.length) {
+          i++;
+          continue;
+        }
+        if (c === '{') depth++;
+        else if (c === '}') {
+          depth--;
+          if (depth === 0) return { content: str.slice(start, i), next: i + 1 };
+        }
+      }
+      return { content: str.slice(start), next: str.length };
+    }
+    if (ch === '\\\\') {
+      var j = idx + 1;
+      if (j < str.length && /[a-zA-Z]/.test(str.charAt(j))) {
+        while (j < str.length && /[a-zA-Z]/.test(str.charAt(j))) j++;
+        return { content: str.slice(idx, j), next: j };
+      }
+      return { content: str.slice(idx, Math.min(str.length, idx + 2)), next: Math.min(str.length, idx + 2) };
+    }
+    return { content: ch, next: idx + 1 };
+  }
+
+  function parseLatexExpr(str, depth) {
+    if (!str) return '';
+    if ((depth || 0) > 15) return esc(str);
+    var d = depth || 0;
+    var out = '';
+    var i = 0;
+    while (i < str.length) {
+      var ch = str.charAt(i);
+      if (ch === '\\\\') {
+        if (i + 1 >= str.length) { i++; continue; }
+        var nxt = str.charAt(i + 1);
+        if (!/[a-zA-Z]/.test(nxt)) {
+          if (nxt === '%' || nxt === '$' || nxt === '{' || nxt === '}' || nxt === '&' || nxt === '#') out += esc(nxt);
+          else if (nxt === ',' || nxt === ';' || nxt === ':') out += '&thinsp;';
+          else if (nxt === ' ') out += '&nbsp;';
+          else if (nxt === '\\\\') out += '<br/>';
+          else out += esc(nxt);
+          i += 2;
+          continue;
+        }
+        var j = i + 1;
+        while (j < str.length && /[a-zA-Z]/.test(str.charAt(j))) j++;
+        var cmd = str.slice(i + 1, j);
+        i = j;
+        if (cmd === 'frac' || cmd === 'dfrac' || cmd === 'tfrac') {
+          var g1 = readLatexGroup(str, i);
+          var g2 = readLatexGroup(str, g1.next);
+          i = g2.next;
+          out += '<span class="frac"><span class="frac-num">' + parseLatexExpr(g1.content, d + 1) + '</span><span class="frac-den">' + parseLatexExpr(g2.content, d + 1) + '</span></span>';
+        } else if (cmd === 'sqrt') {
+          var rootIdx = '';
+          var k = i;
+          while (k < str.length && str.charAt(k) === ' ') k++;
+          if (k < str.length && str.charAt(k) === '[') {
+            var closeBr = str.indexOf(']', k + 1);
+            if (closeBr !== -1) {
+              rootIdx = str.slice(k + 1, closeBr);
+              i = closeBr + 1;
+            }
+          }
+          var gs = readLatexGroup(str, i);
+          i = gs.next;
+          out += (rootIdx ? '<sup style="font-size:0.7em;">' + parseLatexExpr(rootIdx, d + 1) + '</sup>' : '') +
+            '&radic;<span style="border-top:1.5px solid currentColor;padding:0 2px;display:inline-block;">' + parseLatexExpr(gs.content, d + 1) + '</span>';
+        } else if (cmd === 'text' || cmd === 'mathrm' || cmd === 'mbox') {
+          var gt = readLatexGroup(str, i);
+          i = gt.next;
+          out += '<span class="tex-text">' + esc(gt.content) + '</span>';
+        } else if (cmd === 'textbf' || cmd === 'mathbf') {
+          var gb = readLatexGroup(str, i);
+          i = gb.next;
+          out += '<b>' + parseLatexExpr(gb.content, d + 1) + '</b>';
+        } else if (cmd === 'textit' || cmd === 'mathit') {
+          var gi = readLatexGroup(str, i);
+          i = gi.next;
+          out += '<i>' + parseLatexExpr(gi.content, d + 1) + '</i>';
+        } else if (cmd === 'overline' || cmd === 'bar') {
+          var go = readLatexGroup(str, i);
+          i = go.next;
+          out += '<span style="border-top:1.5px solid currentColor;padding:0 1px;">' + parseLatexExpr(go.content, d + 1) + '</span>';
+        } else if (cmd === 'left' || cmd === 'right') {
+          while (i < str.length && str.charAt(i) === ' ') i++;
+          if (i < str.length && str.charAt(i) === '.') i++;
+        } else if (Object.prototype.hasOwnProperty.call(LATEX_SYMBOLS, cmd)) {
+          out += LATEX_SYMBOLS[cmd];
+        } else {
+          out += esc('\\\\' + cmd);
+        }
+      } else if (ch === '^') {
+        var gSup = readLatexGroup(str, i + 1);
+        i = gSup.next;
+        var supTrim = (gSup.content || '').trim();
+        if (supTrim === '\\\\circ' || supTrim === '\\\\degree') out += '&deg;';
+        else out += '<sup>' + parseLatexExpr(gSup.content, d + 1) + '</sup>';
+      } else if (ch === '_') {
+        var gSub = readLatexGroup(str, i + 1);
+        i = gSub.next;
+        out += '<sub>' + parseLatexExpr(gSub.content, d + 1) + '</sub>';
+      } else if (ch === '{' || ch === '}') {
+        i++;
+      } else {
+        out += esc(ch);
+        i++;
+      }
+    }
+    return out;
+  }
+
   function renderMathFragment(latex) {
-    var s = esc(latex);
-    s = s.replace(/\\\\frac\\{([^}]*)\\}\\{([^}]*)\\}/g, '<span class="frac"><span class="frac-num">$1</span><span class="frac-den">$2</span></span>');
-    s = s.replace(/\\\\sqrt\\{([^}]*)\\}/g, '&radic;<span style="border-top:1px solid currentColor;padding:0 2px;">$1</span>');
-    s = s.replace(/\\^\\{([^}]*)\\}/g, '<sup>$1</sup>');
-    s = s.replace(/\\^([0-9a-zA-Z]+)/g, '<sup>$1</sup>');
-    s = s.replace(/_\\{([^}]*)\\}/g, '<sub>$1</sub>');
-    s = s.replace(/_([0-9a-zA-Z]+)/g, '<sub>$1</sub>');
-    s = s.replace(/\\\\times/g, '&times;').replace(/\\\\cdot/g, '&middot;').replace(/\\\\div/g, '&divide;');
-    s = s.replace(/\\\\pm/g, '&plusmn;').replace(/\\\\leq/g, '&le;').replace(/\\\\geq/g, '&ge;').replace(/\\\\neq/g, '&ne;');
-    s = s.replace(/\\\\degree/g, '&deg;').replace(/\\\\circ/g, '&deg;').replace(/\\\\pi/g, '&pi;');
-    return s;
+    return '<span class="math-tex">' + parseLatexExpr(String(latex || ''), 0) + '</span>';
   }
 
   function formatInlineMd(line) {
@@ -469,6 +619,14 @@ export const generateOfflineExamHtml = (
     safe = safe.replace(/\\*\\*(.*?)\\*\\*/g, '<b>$1</b>');
     safe = safe.replace(/__(.*?)__/g, '<u>$1</u>');
     safe = safe.replace(/\\*(.*?)\\*/g, '<i>$1</i>');
+    if (safe.indexOf('\\\\') !== -1 || safe.indexOf('^') !== -1) {
+      safe = safe.replace(/\\\\text\\{([^}]*)\\}/g, '$1');
+      safe = safe.replace(/\\\\frac\\{([^}]*)\\}\\{([^}]*)\\}/g, '<span class="frac"><span class="frac-num">$1</span><span class="frac-den">$2</span></span>');
+      safe = safe.replace(/\\\\times/g, '&times;').replace(/\\\\div/g, '&divide;').replace(/\\\\cdot/g, '&middot;');
+      safe = safe.replace(/\\\\degree|\\\\circ/g, '&deg;').replace(/\\\\angle/g, '&ang;').replace(/\\\\triangle/g, '&#9651;').replace(/\\\\rightarrow/g, '&rarr;');
+      safe = safe.replace(/\\^\\{([^}]*)\\}/g, '<sup>$1</sup>').replace(/\\^([0-9]+)/g, '<sup>$1</sup>');
+      safe = safe.replace(/_\\{([^}]*)\\}/g, '<sub>$1</sub>');
+    }
     return safe;
   }
 
@@ -480,11 +638,11 @@ export const generateOfflineExamHtml = (
       var part = parts[p];
       if (!part) continue;
       if (part.indexOf('$$') === 0 && part.lastIndexOf('$$') === part.length - 2 && part.length > 4) {
-        out += '<span style="display:block;margin:12px 0;text-align:center;font-weight:700;">' + renderMathFragment(part.slice(2, -2)) + '</span>';
+        out += '<span style="display:block;margin:10px 0;text-align:center;font-weight:700;">' + renderMathFragment(part.slice(2, -2)) + '</span>';
       } else if (part.indexOf('$') === 0 && part.lastIndexOf('$') === part.length - 1 && part.length > 2) {
         out += '<span>' + renderMathFragment(part.slice(1, -1)) + '</span>';
       } else {
-        var lines = part.split('\\n');
+        var lines = part.split(/\\r?\\n/);
         var inTable = false;
         var tableLines = [];
         for (var i = 0; i < lines.length; i++) {
@@ -655,32 +813,47 @@ export const generateOfflineExamHtml = (
       var q = EXAM.questions[i];
       var ans = res.answers[q.id];
       var ok = checkQuestionCorrect(q, ans);
-      var cleanQ = String(q.text || q.topText || '-').replace(/<[^>]*>/g, '').slice(0, 140);
+      var qSummaryRaw = q.text || q.topText || q.bottomText || '-';
+      var explRaw = q.explanation || '-';
       rowsHtml += '<tr>' +
-        '<td style="text-align:center;font-weight:700;">' + (i + 1) + '</td>' +
-        '<td>' + esc(cleanQ) + (cleanQ.length >= 140 ? '...' : '') + '</td>' +
+        '<td style="text-align:center;font-weight:700;width:40px;">' + (i + 1) + '</td>' +
+        '<td class="col-soal">' + renderRichText(qSummaryRaw) + '</td>' +
         '<td style="font-weight:700;">' + esc(formatStudentAnswerText(q, ans)) + '</td>' +
         (EXAM.includeKeyInRecap ? '<td style="font-weight:700;color:#1d4ed8;">' + esc(formatCorrectAnswerText(q)) + '</td>' : '') +
         '<td style="text-align:center;font-weight:900;color:' + (ok ? '#15803d' : '#b91c1c') + ';">' + (ok ? 'BENAR' : 'SALAH') + '</td>' +
-        (EXAM.includeKeyInRecap ? '<td style="font-size:12px;color:#475569;">' + esc(q.explanation || '-') + '</td>' : '') +
+        (EXAM.includeKeyInRecap ? '<td class="col-pemb">' + renderRichText(explRaw) + '</td>' : '') +
       '</tr>';
     }
 
     var doc = '<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
       '<title>Rekap Hasil - ' + esc(res.identity.name) + ' (' + esc(EXAM.token) + ')</title>' +
-      '<style>body{font-family:Arial,Helvetica,sans-serif;background:#f8fafc;color:#1e293b;margin:0;padding:24px;}' +
-      '.wrap{max-width:900px;margin:0 auto;background:#fff;border-radius:20px;padding:28px;border:1px solid #e2e8f0;box-shadow:0 10px 30px rgba(15,23,42,0.08);}' +
+      '<style>*,*::before,*::after{box-sizing:border-box;}' +
+      'body{font-family:Arial,Helvetica,sans-serif;background:#f8fafc;color:#1e293b;margin:0;padding:24px;}' +
+      '.wrap{max-width:980px;margin:0 auto;background:#fff;border-radius:20px;padding:28px;border:1px solid #e2e8f0;box-shadow:0 10px 30px rgba(15,23,42,0.08);overflow:hidden;}' +
       '.head{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #2563eb;padding-bottom:14px;margin-bottom:20px;flex-wrap:wrap;gap:12px;}' +
       '.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:20px;}' +
       '.tile{background:#f8fafc;border:1px solid #e2e8f0;padding:10px 14px;border-radius:12px;}' +
       '.tile small{display:block;font-size:10px;color:#64748b;text-transform:uppercase;font-weight:700;}' +
       '.tile strong{font-size:14px;color:#0f172a;}' +
       '.score-banner{background:#2563eb;color:#fff;padding:18px;border-radius:16px;text-align:center;margin-bottom:22px;}' +
-      'table{width:100%;border-collapse:collapse;font-size:13px;}' +
-      'th,td{border:1px solid #cbd5e1;padding:9px 10px;text-align:left;vertical-align:top;}' +
-      'th{background:#0f172a;color:#fff;font-size:11px;text-transform:uppercase;}' +
+      '.table-scroll{width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid #cbd5e1;border-radius:12px;}' +
+      'table{width:100%;border-collapse:collapse;font-size:13px;min-width:660px;}' +
+      'th,td{border:1px solid #cbd5e1;padding:10px 12px;text-align:left;vertical-align:top;line-height:1.55;}' +
+      'th{background:#0f172a;color:#fff;font-size:11px;text-transform:uppercase;white-space:nowrap;}' +
       'tr:nth-child(even){background:#f8fafc;}' +
-      '@media print{body{background:#fff;padding:0;}.wrap{box-shadow:none;border:none;}.no-print{display:none;}}' +
+      '.col-soal{min-width:210px;}' +
+      '.col-pemb{min-width:260px;font-size:12.5px;color:#334155;}' +
+      '.frac{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;margin:0 3px;font-size:0.88em;line-height:1.15;text-align:center;}' +
+      '.frac-num{border-bottom:1.5px solid currentColor;padding:0 4px 1px 4px;width:100%;}' +
+      '.frac-den{padding:1px 4px 0 4px;width:100%;}' +
+      '.math-tex{font-family:"Times New Roman",Georgia,serif;}' +
+      '.math-tex .tex-text{font-family:Arial,Helvetica,sans-serif;font-style:normal;}' +
+      '.cbt-table-wrap{overflow-x:auto;margin:8px 0;}' +
+      '.cbt-table{min-width:100%;border-collapse:collapse;border:1px solid #cbd5e1;font-size:12px;}' +
+      '.cbt-table th,.cbt-table td{border:1px solid #cbd5e1;padding:6px 8px;}' +
+      '.cbt-table thead{background:#f1f5f9;font-weight:700;color:#0f172a;}' +
+      '@media (max-width:640px){body{padding:10px;}.wrap{padding:14px;border-radius:14px;}}' +
+      '@media print{body{background:#fff;padding:0;}.wrap{box-shadow:none;border:none;overflow:visible;}.table-scroll{overflow:visible;border:none;}.no-print{display:none;}}' +
       '</style></head><body><div class="wrap">' +
       '<div class="head"><div><h2 style="margin:0;font-size:20px;">REKAP HASIL UJIAN OFFLINE (E-PRO CBT)</h2>' +
       '<p style="margin:4px 0 0 0;font-size:12px;color:#64748b;">' + esc(EXAM.subjectName) + ' &bull; Token: <strong>' + esc(EXAM.token) + '</strong></p></div>' +
@@ -698,11 +871,11 @@ export const generateOfflineExamHtml = (
           '<div style="font-size:44px;font-weight:900;line-height:1.1;">' + res.score.toFixed(1) + '</div>' +
           '<div style="font-size:13px;margin-top:4px;">Benar ' + res.correctCount + ' dari ' + res.totalQuestions + ' soal</div></div>'
         : '<div class="tile" style="margin-bottom:20px;text-align:center;"><strong>Jawaban Ujian Tersimpan Offline</strong></div>') +
-      '<table><thead><tr><th style="width:42px;text-align:center;">No</th><th>Ringkasan Soal</th><th>Jawaban Anda</th>' +
+      '<div class="table-scroll"><table><thead><tr><th style="width:42px;text-align:center;">No</th><th>Ringkasan Soal</th><th>Jawaban Anda</th>' +
       (EXAM.includeKeyInRecap ? '<th>Kunci</th>' : '') +
       '<th style="text-align:center;">Status</th>' +
       (EXAM.includeKeyInRecap ? '<th>Pembahasan</th>' : '') +
-      '</tr></thead><tbody>' + rowsHtml + '</tbody></table>' +
+      '</tr></thead><tbody>' + rowsHtml + '</tbody></table></div>' +
       '</div></body></html>';
 
     var blob = new Blob([doc], { type: 'text/html;charset=utf-8' });
